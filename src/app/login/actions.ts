@@ -1,0 +1,46 @@
+"use server";
+
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+function loginError(message: string): never {
+  redirect(`/login?error=${encodeURIComponent(message)}`);
+}
+
+export async function signIn(formData: FormData) {
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({
+    email: String(formData.get("email")),
+    password: String(formData.get("password")),
+  });
+  if (error) loginError(error.message);
+  redirect("/");
+}
+
+export async function signUp(formData: FormData) {
+  const role = formData.get("role") === "instructor" ? "instructor" : "student";
+  const origin = (await headers()).get("origin") ?? "";
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signUp({
+    email: String(formData.get("email")),
+    password: String(formData.get("password")),
+    options: {
+      // Read by the handle_new_user() trigger to create the profile.
+      data: { role, display_name: String(formData.get("display_name") ?? "") },
+      emailRedirectTo: `${origin}/auth/confirm`,
+    },
+  });
+  if (error) loginError(error.message);
+
+  // With email confirmation on (Supabase's default) there is no session yet.
+  if (!data.session) redirect("/login?message=Check your email to confirm your account.");
+  redirect("/");
+}
+
+export async function signOut() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/");
+}
