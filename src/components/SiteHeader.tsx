@@ -14,6 +14,9 @@ export function SiteHeader() {
         <Link href="/repertoire" className="text-zinc-600 hover:text-zinc-900">
           Repertoire
         </Link>
+        <Link href="/critiques" className="text-zinc-600 hover:text-zinc-900">
+          Critiques
+        </Link>
         <div className="ml-auto flex items-center gap-3">
           {/* Reads the login cookie, so it streams in after the static header. */}
           <Suspense>
