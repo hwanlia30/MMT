@@ -29,34 +29,25 @@ async function NewCritique() {
   }
 
   const supabase = await createClient();
-  const [{ data: balance }, { data: pieces }] = await Promise.all([
-    supabase.rpc("credit_balance"),
-    supabase
-      .from("pieces")
-      .select(
-        "id, title, catalog_number, composers(name), instruments(name), movements(id, number, title)",
-      )
-      .order("title")
-      .returns<
-        {
-          id: number;
-          title: string;
-          catalog_number: string | null;
-          composers: { name: string };
-          instruments: { name: string };
-          movements: { id: number; number: number; title: string }[];
-        }[]
-      >(),
-  ]);
-
-  const options: PieceOption[] = (pieces ?? [])
-    .map((p) => ({
-      id: p.id,
-      label: `${p.composers.name}: ${p.title}${p.catalog_number ? `, ${p.catalog_number}` : ""}`,
-      instrument: p.instruments.name,
-      movements: [...p.movements].sort((a, b) => a.number - b.number),
-    }))
-    .sort((a, b) => a.instrument.localeCompare(b.instrument) || a.label.localeCompare(b.label));
+  const [{ data: balance }, { data: instruments }, { data: pieces }, { data: instructors }] =
+    await Promise.all([
+      supabase.rpc("credit_balance"),
+      supabase.from("instruments").select("id, name").order("id"),
+      supabase
+        .from("pieces")
+        .select("id, title, catalog_number, instrument_id, composers(name), movements(id, number, title)")
+        .returns<
+          {
+            id: number;
+            title: string;
+            catalog_number: string | null;
+            instrument_id: number;
+            composers: { name: string };
+            movements: { id: number; number: number; title: string }[];
+          }[]
+        >(),
+      supabase.from("profiles").select("id, display_name").eq("role", "instructor").order("display_name"),
+    ]);
 
   if ((balance ?? 0) < 1) {
     return (
@@ -72,5 +63,22 @@ async function NewCritique() {
     );
   }
 
-  return <SubmissionForm pieces={options} balance={balance ?? 0} userId={profile.id} />;
+  const pieceOptions: PieceOption[] = (pieces ?? [])
+    .map((p) => ({
+      id: p.id,
+      label: `${p.composers.name}: ${p.title}${p.catalog_number ? `, ${p.catalog_number}` : ""}`,
+      instrumentId: p.instrument_id,
+      movements: [...p.movements].sort((a, b) => a.number - b.number),
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+
+  return (
+    <SubmissionForm
+      instruments={instruments ?? []}
+      pieces={pieceOptions}
+      instructors={(instructors ?? []).map((i) => ({ id: i.id, name: i.display_name || "Instructor" }))}
+      balance={balance ?? 0}
+      userId={profile.id}
+    />
+  );
 }

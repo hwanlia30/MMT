@@ -35,6 +35,11 @@ async function UserMenu() {
 
   return profile ? (
     <>
+      {profile.role === "admin" && (
+        <Link href="/admin" className="text-zinc-600 hover:text-zinc-900">
+          Admin
+        </Link>
+      )}
       <span className="text-zinc-600">
         {profile.display_name || email}
         <span className="ml-2 rounded bg-zinc-100 px-2 py-0.5 text-xs capitalize">

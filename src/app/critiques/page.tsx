@@ -2,27 +2,17 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SetupNotice } from "@/components/SetupNotice";
-import { FOCUS_AREAS, STATUS_LABELS, formatDuration } from "@/lib/critiques";
+import { STATUS_LABELS, dueIn, focusLabel, formatDuration, formatKst, isOverdue } from "@/lib/critiques";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { REQUEST_SELECT, pieceLabel, type RequestRow } from "@/lib/requests";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
+import { withdrawRequest } from "./actions";
 
-type Request = {
-  id: string;
-  status: string;
-  focus_areas: string[];
-  target_school: string | null;
-  audition_date: string | null;
-  duration_seconds: number;
-  credits_charged: number;
-  created_at: string;
-  pieces: { title: string; composers: { name: string } };
-  movements: { number: number; title: string } | null;
-};
+const ACTIVE = ["unassigned", "assigned", "in_progress"];
 
 export default function CritiquesPage({ searchParams }: PageProps<"/critiques">) {
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">My critiques</h1>
       {hasSupabaseEnv ? (
         <Suspense fallback={<p className="text-sm text-zinc-600">Loading…</p>}>
           <Critiques searchParams={searchParams} />
@@ -37,6 +27,7 @@ export default function CritiquesPage({ searchParams }: PageProps<"/critiques">)
 async function Critiques({ searchParams }: Pick<PageProps<"/critiques">, "searchParams">) {
   const { profile } = await getCurrentUser();
   if (!profile) redirect("/login");
+  if (profile.role === "admin") redirect("/admin");
   const { submitted } = await searchParams;
 
   const supabase = await createClient();
@@ -44,78 +35,144 @@ async function Critiques({ searchParams }: Pick<PageProps<"/critiques">, "search
     supabase.rpc("credit_balance"),
     supabase
       .from("critique_requests")
-      .select(
-        "id, status, focus_areas, target_school, audition_date, duration_seconds, credits_charged, created_at, pieces(title, composers(name)), movements(number, title)",
-      )
+      .select(REQUEST_SELECT)
       .order("created_at", { ascending: false })
-      .returns<Request[]>(),
+      .returns<RequestRow[]>(),
   ]);
 
-  const focusLabel = (v: string) => FOCUS_AREAS.find(([value]) => value === v)?.[1] ?? v;
+  if (error) return <p className="text-sm text-red-700">Could not load critiques: {error.message}</p>;
 
+  return profile.role === "instructor" ? (
+    <InstructorQueue requests={requests ?? []} />
+  ) : (
+    <StudentRequests
+      requests={requests ?? []}
+      balance={balance ?? 0}
+      submitted={Boolean(submitted)}
+    />
+  );
+}
+
+function StudentRequests({
+  requests,
+  balance,
+  submitted,
+}: {
+  requests: RequestRow[];
+  balance: number;
+  submitted: boolean;
+}) {
   return (
-    <div className="space-y-6">
+    <>
+      <h1 className="text-2xl font-semibold tracking-tight">My submissions</h1>
       {submitted && (
         <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">
-          Your performance was submitted. Its status below will change when an instructor picks
-          it up.
+          Your performance was submitted. Its status below changes as the instructor works on it.
         </p>
       )}
+      <div className="flex items-center justify-between rounded-lg border border-zinc-200 bg-white p-4">
+        <span className="text-sm">
+          Credits remaining: <strong>{balance}</strong>
+        </span>
+        <Link
+          href="/critiques/new"
+          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
+        >
+          Request a critique
+        </Link>
+      </div>
 
-      {profile.role === "student" && (
-        <div className="flex items-center justify-between rounded-lg border border-zinc-200 bg-white p-4">
-          <span className="text-sm">
-            Credits remaining: <strong>{balance ?? 0}</strong>
-          </span>
-          <Link
-            href="/critiques/new"
-            className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
-          >
-            Request a critique
-          </Link>
-        </div>
+      {requests.length === 0 ? (
+        <p className="text-sm text-zinc-600">You haven&apos;t submitted any performances yet.</p>
+      ) : (
+        <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white">
+          {requests.map((r) => (
+            <li key={r.id} className={`space-y-1 p-4 ${r.status === "cancelled" ? "opacity-60" : ""}`}>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="font-medium">{pieceLabel(r.submissions)}</span>
+                <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs">{STATUS_LABELS[r.status]}</span>
+              </div>
+              <p className="text-sm text-zinc-600">
+                {r.submissions.focus_tags.map(focusLabel).join(", ")} ·{" "}
+                {formatDuration(r.submissions.duration_seconds)} · {r.submissions.target_schools}
+              </p>
+              <p className="text-xs text-zinc-500">
+                Submitted {formatKst(r.created_at)}
+                {r.instructor?.display_name && ` · Instructor: ${r.instructor.display_name}`}
+                {r.due_at && ACTIVE.includes(r.status) && ` · Feedback due ${formatKst(r.due_at)}`}
+              </p>
+              {(r.status === "unassigned" || r.status === "assigned") && (
+                <form action={withdrawRequest}>
+                  <input type="hidden" name="request_id" value={r.id} />
+                  <button className="text-xs text-zinc-600 underline hover:text-red-700">
+                    Withdraw and get the credit back
+                  </button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
+    </>
+  );
+}
 
-      {error && <p className="text-sm text-red-700">Could not load critiques: {error.message}</p>}
+function InstructorQueue({ requests }: { requests: RequestRow[] }) {
+  // Soonest deadline first (PRD v2 FR-1.3.4).
+  const open = requests
+    .filter((r) => ACTIVE.includes(r.status))
+    .sort((a, b) => (a.due_at ?? "").localeCompare(b.due_at ?? ""));
+  const done = requests.filter((r) => !ACTIVE.includes(r.status) && r.status !== "cancelled");
 
-      {requests?.length === 0 && (
-        <p className="text-sm text-zinc-600">
-          {profile.role === "student"
-            ? "You haven't submitted any performances yet."
-            : "No critiques are assigned to you yet."}
-        </p>
-      )}
-
-      <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white">
-        {requests?.map((r) => (
-          <li key={r.id} className="space-y-1 p-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="font-medium">
-                {r.pieces.composers.name}: {r.pieces.title}
-                {r.movements && (
-                  <span className="text-zinc-600">
-                    {" "}
-                    · {r.movements.number}. {r.movements.title}
+  return (
+    <>
+      <h1 className="text-2xl font-semibold tracking-tight">Critique queue</h1>
+      {open.length === 0 && <p className="text-sm text-zinc-600">No critiques are waiting for you.</p>}
+      {open.length > 0 && (
+        <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white">
+          {open.map((r) => (
+            <li key={r.id} className="space-y-1 p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="font-medium">
+                  {r.submissions.student?.display_name || "Student"} · {pieceLabel(r.submissions)}
+                </span>
+                {r.due_at && (
+                  <span
+                    className={`rounded px-2 py-0.5 text-xs ${
+                      isOverdue(r.due_at) ? "bg-red-100 text-red-800" : "bg-zinc-100"
+                    }`}
+                  >
+                    {dueIn(r.due_at)}
                   </span>
                 )}
-              </span>
-              <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs">
-                {STATUS_LABELS[r.status] ?? r.status}
-              </span>
-            </div>
-            <p className="text-sm text-zinc-600">
-              Focus: {r.focus_areas.map(focusLabel).join(", ")} ·{" "}
-              {formatDuration(r.duration_seconds)} · {r.credits_charged} credit
-              {r.credits_charged > 1 ? "s" : ""}
-            </p>
-            <p className="text-xs text-zinc-500">
-              Submitted {new Date(r.created_at).toLocaleDateString("ko-KR")}
-              {r.target_school && ` · ${r.target_school}`}
-              {r.audition_date && ` · audition ${r.audition_date}`}
-            </p>
-          </li>
-        ))}
-      </ul>
-    </div>
+              </div>
+              <p className="text-sm text-zinc-600">
+                {r.submissions.instruments.name} · {r.submissions.focus_tags.map(focusLabel).join(", ")} ·{" "}
+                {formatDuration(r.submissions.duration_seconds)} · {r.submissions.target_schools}, audition{" "}
+                {r.submissions.audition_date}
+              </p>
+              {r.submissions.question && (
+                <p className="text-sm text-zinc-700">&ldquo;{r.submissions.question}&rdquo;</p>
+              )}
+              <p className="text-xs text-zinc-500">
+                {STATUS_LABELS[r.status]} · due {r.due_at && formatKst(r.due_at)} · Studio coming next
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {done.length > 0 && (
+        <>
+          <h2 className="pt-4 font-semibold">Delivered</h2>
+          <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white">
+            {done.map((r) => (
+              <li key={r.id} className="p-4 text-sm">
+                {r.submissions.student?.display_name || "Student"} · {pieceLabel(r.submissions)}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
   );
 }

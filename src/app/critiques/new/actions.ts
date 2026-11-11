@@ -4,31 +4,37 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 export type SubmissionInput = {
-  pieceId: number;
+  instrumentId: number;
+  pieceId: number | null;
   movementId: number | null;
-  focusAreas: string[];
-  targetSchool: string;
+  pieceText: string;
+  targetSchools: string;
   auditionDate: string;
-  notes: string;
+  focusTags: string[];
+  question: string;
   videoPath: string;
-  scorePath: string;
+  scorePath: string | null;
   durationSeconds: number;
+  instructorId: string | null;
 };
 
-// Called by the form after both files have finished uploading. All checks
+// Called by the form after the files have finished uploading. All checks
 // (role, file ownership, credits) happen inside submit_critique_request().
 export async function createCritiqueRequest(input: SubmissionInput): Promise<{ error: string }> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("submit_critique_request", {
+    p_instrument_id: input.instrumentId,
     p_piece_id: input.pieceId,
     p_movement_id: input.movementId,
-    p_focus_areas: input.focusAreas,
-    p_target_school: input.targetSchool,
-    p_audition_date: input.auditionDate || null,
-    p_student_notes: input.notes,
+    p_piece_text: input.pieceText,
+    p_target_schools: input.targetSchools,
+    p_audition_date: input.auditionDate,
+    p_focus_tags: input.focusTags,
+    p_question: input.question,
     p_video_path: input.videoPath,
     p_score_path: input.scorePath,
     p_duration_seconds: input.durationSeconds,
+    p_instructor_id: input.instructorId,
   });
 
   if (error) return { error: error.message };
