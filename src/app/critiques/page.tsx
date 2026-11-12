@@ -28,7 +28,7 @@ async function Critiques({ searchParams }: Pick<PageProps<"/critiques">, "search
   const { profile } = await getCurrentUser();
   if (!profile) redirect("/login");
   if (profile.role === "admin") redirect("/admin");
-  const { submitted } = await searchParams;
+  const { submitted, delivered } = await searchParams;
 
   const supabase = await createClient();
   const [{ data: balance }, { data: requests, error }] = await Promise.all([
@@ -43,7 +43,7 @@ async function Critiques({ searchParams }: Pick<PageProps<"/critiques">, "search
   if (error) return <p className="text-sm text-red-700">Could not load critiques: {error.message}</p>;
 
   return profile.role === "instructor" ? (
-    <InstructorQueue requests={requests ?? []} />
+    <InstructorQueue requests={requests ?? []} delivered={Boolean(delivered)} />
   ) : (
     <StudentRequests
       requests={requests ?? []}
@@ -117,7 +117,7 @@ function StudentRequests({
   );
 }
 
-function InstructorQueue({ requests }: { requests: RequestRow[] }) {
+function InstructorQueue({ requests, delivered }: { requests: RequestRow[]; delivered: boolean }) {
   // Soonest deadline first (PRD v2 FR-1.3.4).
   const open = requests
     .filter((r) => ACTIVE.includes(r.status))
@@ -127,6 +127,11 @@ function InstructorQueue({ requests }: { requests: RequestRow[] }) {
   return (
     <>
       <h1 className="text-2xl font-semibold tracking-tight">Critique queue</h1>
+      {delivered && (
+        <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">
+          Critique delivered. Thank you! The student can now see it.
+        </p>
+      )}
       {open.length === 0 && <p className="text-sm text-zinc-600">No critiques are waiting for you.</p>}
       {open.length > 0 && (
         <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white">
@@ -154,9 +159,17 @@ function InstructorQueue({ requests }: { requests: RequestRow[] }) {
               {r.submissions.question && (
                 <p className="text-sm text-zinc-700">&ldquo;{r.submissions.question}&rdquo;</p>
               )}
-              <p className="text-xs text-zinc-500">
-                {STATUS_LABELS[r.status]} · due {r.due_at && formatKst(r.due_at)} · Studio coming next
-              </p>
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-xs text-zinc-500">
+                  {STATUS_LABELS[r.status]} · due {r.due_at && formatKst(r.due_at)}
+                </span>
+                <Link
+                  href={`/critiques/${r.id}/studio`}
+                  className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700"
+                >
+                  {r.status === "in_progress" ? "Continue in Studio" : "Open in Studio"}
+                </Link>
+              </div>
             </li>
           ))}
         </ul>
@@ -166,8 +179,13 @@ function InstructorQueue({ requests }: { requests: RequestRow[] }) {
           <h2 className="pt-4 font-semibold">Delivered</h2>
           <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white">
             {done.map((r) => (
-              <li key={r.id} className="p-4 text-sm">
-                {r.submissions.student?.display_name || "Student"} · {pieceLabel(r.submissions)}
+              <li key={r.id} className="flex items-center justify-between gap-2 p-4 text-sm">
+                <span>
+                  {r.submissions.student?.display_name || "Student"} · {pieceLabel(r.submissions)}
+                </span>
+                <Link href={`/critiques/${r.id}/studio`} className="text-zinc-600 underline">
+                  View
+                </Link>
               </li>
             ))}
           </ul>

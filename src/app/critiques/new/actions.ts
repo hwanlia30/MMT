@@ -40,3 +40,16 @@ export async function createCritiqueRequest(input: SubmissionInput): Promise<{ e
   if (error) return { error: error.message };
   redirect("/critiques?submitted=1");
 }
+
+// Records that the student accepted the current privacy notice. Uploads are
+// refused by the database until this exists.
+export async function acceptPrivacyNotice(version: string) {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims.sub;
+  if (!userId) return { error: "Not signed in" };
+  const { error } = await supabase
+    .from("privacy_consents")
+    .upsert({ user_id: userId, version }, { onConflict: "user_id,version", ignoreDuplicates: true });
+  return { error: error?.message ?? null };
+}

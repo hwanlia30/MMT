@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SetupNotice } from "@/components/SetupNotice";
+import { PRIVACY_VERSION } from "@/lib/critiques";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { SubmissionForm, type PieceOption } from "./SubmissionForm";
@@ -29,7 +30,7 @@ async function NewCritique() {
   }
 
   const supabase = await createClient();
-  const [{ data: balance }, { data: instruments }, { data: pieces }, { data: instructors }] =
+  const [{ data: balance }, { data: instruments }, { data: pieces }, { data: instructors }, { count: consents }] =
     await Promise.all([
       supabase.rpc("credit_balance"),
       supabase.from("instruments").select("id, name").order("id"),
@@ -47,6 +48,11 @@ async function NewCritique() {
           }[]
         >(),
       supabase.from("profiles").select("id, display_name").eq("role", "instructor").order("display_name"),
+      supabase
+        .from("privacy_consents")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", profile.id)
+        .eq("version", PRIVACY_VERSION),
     ]);
 
   if ((balance ?? 0) < 1) {
@@ -79,6 +85,7 @@ async function NewCritique() {
       instructors={(instructors ?? []).map((i) => ({ id: i.id, name: i.display_name || "Instructor" }))}
       balance={balance ?? 0}
       userId={profile.id}
+      hasConsent={(consents ?? 0) > 0}
     />
   );
 }

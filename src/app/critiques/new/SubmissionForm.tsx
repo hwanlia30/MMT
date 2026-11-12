@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   FOCUS_TAGS,
   MAX_FOCUS_TAGS,
@@ -8,12 +9,13 @@ import {
   MAX_SCORE_BYTES,
   MAX_VIDEO_BYTES,
   MAX_VIDEO_SECONDS,
+  PRIVACY_VERSION,
   VIDEO_TYPES,
   formatDuration,
 } from "@/lib/critiques";
 import { createClient } from "@/lib/supabase/client";
 import { readVideoDuration, resumableUpload } from "@/lib/upload";
-import { createCritiqueRequest } from "./actions";
+import { acceptPrivacyNotice, createCritiqueRequest } from "./actions";
 
 export type InstrumentOption = { id: number; name: string };
 
@@ -43,12 +45,14 @@ export function SubmissionForm({
   instructors,
   balance,
   userId,
+  hasConsent,
 }: {
   instruments: InstrumentOption[];
   pieces: PieceOption[];
   instructors: InstructorOption[];
   balance: number;
   userId: string;
+  hasConsent: boolean;
 }) {
   const [instrumentId, setInstrumentId] = useState("");
   const [pieceId, setPieceId] = useState("");
@@ -120,6 +124,13 @@ export function SubmissionForm({
     if (focus.length < 1) return setError("Choose at least one focus tag.");
     if (!video) return setError("Add your performance video.");
     if (balance < 1) return setError("You have no critique credits left.");
+    if (!hasConsent && form.get("privacy") !== "on") {
+      return setError("Please read and accept the privacy notice.");
+    }
+    if (!hasConsent) {
+      const consent = await acceptPrivacyNotice(PRIVACY_VERSION);
+      if (consent.error) return setError(consent.error);
+    }
 
     const id = crypto.randomUUID();
     setPhase({ name: "uploading", score: score ? 0 : 1, video: 0 });
@@ -358,6 +369,20 @@ export function SubmissionForm({
           />
         </label>
       </section>
+
+      {!hasConsent && (
+        <label className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-white p-4 text-sm">
+          <input type="checkbox" name="privacy" className="mt-0.5" disabled={busy} />
+          <span>
+            I agree that my video and the details above are stored privately and shared only with my
+            instructor and the VirtuosoConnect team, as described in the{" "}
+            <Link href="/privacy" target="_blank" className="underline">
+              privacy notice
+            </Link>
+            .
+          </span>
+        </label>
+      )}
 
       {error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 

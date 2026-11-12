@@ -61,3 +61,7 @@ export function dueIn(iso: string) {
   const text = hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} h`;
   return ms >= 0 ? `due in ${text}` : `overdue by ${text}`;
 }
+
+// Version of the privacy notice at /privacy. Change it whenever the text
+// changes, so everyone is asked to accept the new version.
+export const PRIVACY_VERSION = "pilot-draft-1";
