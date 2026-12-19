@@ -18,7 +18,6 @@ export const MAX_FOCUS_TAGS = 3;
 export const MAX_VIDEO_SECONDS = 15 * 60;
 export const MAX_VIDEO_BYTES = 2 * 1024 ** 3;
 export const MAX_SCORE_BYTES = 20 * 1024 ** 2;
-export const MAX_QUESTION_CHARS = 500;
 export const VIDEO_TYPES = ["video/mp4", "video/quicktime"];
 
 export const STATUS_LABELS: Record<string, string> = {
@@ -65,3 +64,29 @@ export function dueIn(iso: string) {
 // Version of the privacy notice at /privacy. Change it whenever the text
 // changes, so everyone is asked to accept the new version.
 export const PRIVACY_VERSION = "pilot-draft-1";
+
+// What the student is preparing for (PRD: required with every request).
+export const GOALS = [
+  ["audition", "Audition"],
+  ["festival", "Festival or program"],
+  ["competition", "Competition"],
+  ["general", "General improvement"],
+] as const;
+
+export function goalLabel(value: string) {
+  return GOALS.find(([v]) => v === value)?.[1] ?? value;
+}
+
+export const MAX_REQUEST_CHARS = 500;
+
+// PRD §2: the kinds of students, used to read pilot results per group.
+export const MUSICIAN_TYPES = [
+  ["beginner", "Beginner"],
+  ["extracurricular", "Music is my main extracurricular"],
+  ["major", "Preparing to major in music"],
+] as const;
+
+export const KIND_LABELS: Record<string, string> = {
+  plan: "Learner plan critique",
+  trial: "Free trial",
+};

@@ -24,4 +24,5 @@ export async function withdrawRequest(formData: FormData) {
     if (score_path) await supabase.storage.from("scores").remove([score_path]);
   }
   revalidatePath("/critiques");
+  revalidatePath("/submissions/[id]", "page");
 }

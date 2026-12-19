@@ -7,12 +7,15 @@ import { getCurrentUser } from "@/lib/supabase/server";
 export function SiteHeader() {
   return (
     <header className="border-b border-zinc-200 bg-white">
-      <nav className="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3 text-sm">
+      <nav className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 text-sm">
         <Link href="/" className="font-semibold">
           VirtuosoConnect
         </Link>
-        <Link href="/repertoire" className="text-zinc-600 hover:text-zinc-900">
-          Repertoire
+        <Link href="/library" className="text-zinc-600 hover:text-zinc-900">
+          Library
+        </Link>
+        <Link href="/teachers" className="text-zinc-600 hover:text-zinc-900">
+          Teachers
         </Link>
         <Link href="/critiques" className="text-zinc-600 hover:text-zinc-900">
           Critiques
@@ -40,12 +43,12 @@ async function UserMenu() {
           Admin
         </Link>
       )}
-      <span className="text-zinc-600">
+      <Link href="/account" className="text-zinc-600 hover:text-zinc-900">
         {profile.display_name || email}
-        <span className="ml-2 rounded bg-zinc-100 px-2 py-0.5 text-xs capitalize">
-          {profile.role}
+        <span className="ml-2 rounded bg-zinc-100 px-2 py-0.5 text-xs">
+          {profile.role === "instructor" ? "teacher" : profile.role}
         </span>
-      </span>
+      </Link>
       <form action={signOut}>
         <button className="text-zinc-600 hover:text-zinc-900">Sign out</button>
       </form>

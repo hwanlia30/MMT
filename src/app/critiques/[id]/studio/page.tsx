@@ -2,8 +2,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SetupNotice } from "@/components/SetupNotice";
-import { focusLabel, formatDuration, formatKst } from "@/lib/critiques";
-import { REQUEST_SELECT, pieceLabel, type RequestRow } from "@/lib/requests";
+import { ReportButton } from "@/components/ReportButton";
+import { KIND_LABELS, focusLabel, formatDuration, formatKst, goalLabel } from "@/lib/critiques";
+import {
+  REQUEST_SELECT,
+  instructorPieceLabel,
+  studentLabel,
+  type InstructorRequest,
+  type RequestRow,
+} from "@/lib/requests";
 import { fromRow, type SegmentRow } from "@/lib/segments";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
@@ -24,7 +31,29 @@ export default function StudioPage({ params }: PageProps<"/critiques/[id]/studio
   );
 }
 
-type Files = { submissions: { video_path: string; score_path: string | null } };
+// What the Studio header shows about a request; built from instructor_requests()
+// for teachers (no student identity on anonymous requests) or the tables for admins.
+type Header = InstructorRequest;
+
+async function loadRequest(supabase: Awaited<ReturnType<typeof createClient>>, id: string, isAdmin: boolean) {
+  if (!isAdmin) {
+    const { data } = await supabase.rpc("instructor_requests");
+    return ((data ?? []) as InstructorRequest[]).find((r) => r.request_id === id) ?? null;
+  }
+  const { data: r } = await supabase.from("critique_requests").select(REQUEST_SELECT).eq("id", id).maybeSingle<RequestRow>();
+  const { data: f } = await supabase.from("submissions").select("video_path, score_path").eq("id", r?.submissions.id ?? "").maybeSingle();
+  if (!r || !f) return null;
+  const s = r.submissions;
+  return {
+    request_id: r.id, status: r.status, assigned_at: r.assigned_at, due_at: r.due_at, created_at: r.created_at,
+    student_code: r.student_code, student_name: s.student?.display_name ?? null, is_anonymous: s.is_anonymous,
+    kind: s.kind, instrument: s.instruments.name, composer: s.pieces?.composers.name ?? null,
+    piece_title: s.pieces?.title ?? null, movement_number: s.movements?.number ?? null,
+    movement_title: s.movements?.title ?? null, piece_text: s.piece_text, goal: s.goal,
+    special_request: s.special_request, focus_tags: s.focus_tags, target_schools: s.target_schools,
+    audition_date: s.audition_date, duration_seconds: s.duration_seconds, video_path: f.video_path, score_path: f.score_path,
+  } satisfies Header;
+}
 
 async function StudioLoader({ params }: Pick<PageProps<"/critiques/[id]/studio">, "params">) {
   const { id } = await params;
@@ -32,13 +61,9 @@ async function StudioLoader({ params }: Pick<PageProps<"/critiques/[id]/studio">
   if (!profile) redirect("/login");
 
   const supabase = await createClient();
-  const [{ data: request }, { data: files }, { data: critique }] = await Promise.all([
-    supabase.from("critique_requests").select(REQUEST_SELECT).eq("id", id).maybeSingle<RequestRow>(),
-    supabase
-      .from("critique_requests")
-      .select("instructor_id, submissions(video_path, score_path)")
-      .eq("id", id)
-      .maybeSingle<Files & { instructor_id: string | null }>(),
+  const isAdmin = profile.role === "admin";
+  const [request, { data: critique }] = await Promise.all([
+    loadRequest(supabase, id, isAdmin),
     supabase
       .from("critiques")
       .select("summary, top_priority_ids, status, updated_at, segments(id, in_ms, out_ms, focus_tag, comment, demo_path)")
@@ -52,8 +77,7 @@ async function StudioLoader({ params }: Pick<PageProps<"/critiques/[id]/studio">
       }>(),
   ]);
 
-  const mine = files?.instructor_id === profile.id;
-  if (!request || !files || !(mine || profile.role === "admin") || request.status === "cancelled") {
+  if (!request || request.status === "cancelled") {
     return (
       <p className="text-sm text-zinc-600">
         This critique isn&apos;t assigned to you.{" "}
@@ -63,19 +87,19 @@ async function StudioLoader({ params }: Pick<PageProps<"/critiques/[id]/studio">
       </p>
     );
   }
+  const mine = !isAdmin;
 
   // Private links to the media, valid for an hour (the Studio renews them).
   const demoPaths = [...new Set((critique?.segments ?? []).map((s) => s.demo_path).filter((p): p is string => !!p))];
   const [video, score, demos] = await Promise.all([
-    supabase.storage.from("performances").createSignedUrl(files.submissions.video_path, 3600),
-    files.submissions.score_path
-      ? supabase.storage.from("scores").createSignedUrl(files.submissions.score_path, 3600)
+    supabase.storage.from("performances").createSignedUrl(request.video_path, 3600),
+    request.score_path
+      ? supabase.storage.from("scores").createSignedUrl(request.score_path, 3600)
       : Promise.resolve({ data: null }),
     demoPaths.length ? supabase.storage.from("demos").createSignedUrls(demoPaths, 3600) : Promise.resolve({ data: [] }),
   ]);
   if (!video.data) return <p className="text-sm text-red-700">Could not load the student&apos;s video.</p>;
 
-  const s = request.submissions;
   const readOnly = critique?.status === "delivered" || !mine;
 
   return (
@@ -86,21 +110,29 @@ async function StudioLoader({ params }: Pick<PageProps<"/critiques/[id]/studio">
             ← Critique queue
           </Link>
           <h1 className="text-xl font-semibold tracking-tight">
-            {s.student?.display_name || "Student"} · {pieceLabel(s)}
+            {studentLabel(request)} · {instructorPieceLabel(request)}
           </h1>
           <p className="text-sm text-zinc-600">
-            {s.instruments.name} · {formatDuration(s.duration_seconds)} · {s.target_schools}, audition {s.audition_date}
+            {KIND_LABELS[request.kind]} · {request.instrument} · {formatDuration(request.duration_seconds)} ·{" "}
+            {goalLabel(request.goal)}
+            {request.target_schools && ` (${request.target_schools})`}
+            {request.audition_date && `, ${request.audition_date}`}
             {request.due_at && ` · due ${formatKst(request.due_at)}`}
           </p>
         </div>
         <div className="text-right text-sm">
           <div className="text-zinc-600">Student asked to focus on</div>
-          <div className="font-medium">{s.focus_tags.map(focusLabel).join(", ")}</div>
+          <div className="font-medium">{request.focus_tags.map(focusLabel).join(", ")}</div>
+          {mine && <ReportButton target="student" id={request.request_id} label="Report a problem with this request" />}
         </div>
       </div>
-      {s.question && (
-        <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-950">
-          <span className="font-medium">Student&apos;s question:</span> {s.question}
+      <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-950">
+        <span className="font-medium">The student&apos;s request (answer this first):</span> {request.special_request}
+      </p>
+      {request.is_anonymous && (
+        <p className="text-xs text-zinc-500">
+          Sent anonymously. Please don&apos;t try to identify the student, and never encourage them to leave their
+          main teacher.
         </p>
       )}
       <p className="text-xs text-zinc-500 xl:hidden">The Studio works best on a computer with a wide screen.</p>
@@ -109,7 +141,7 @@ async function StudioLoader({ params }: Pick<PageProps<"/critiques/[id]/studio">
         userId={profile.id}
         readOnly={readOnly}
         videoUrl={video.data.signedUrl}
-        videoPath={files.submissions.video_path}
+        videoPath={request.video_path}
         scoreUrl={score.data?.signedUrl ?? null}
         serverSavedAt={critique?.updated_at ?? null}
         demoUrls={Object.fromEntries(

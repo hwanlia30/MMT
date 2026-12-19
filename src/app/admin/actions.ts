@@ -41,3 +41,38 @@ export async function changeCredits(formData: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/admin");
 }
+
+export async function setSuspended(formData: FormData) {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_user_suspended", {
+    p_user_id: String(formData.get("user_id")),
+    p_suspended: formData.get("suspended") === "true",
+  });
+  if (error) throw new Error(error.message);
+  revalidatePath("/admin");
+}
+
+// Approve, reject (with a reason for the teacher) or hide a library video.
+export async function reviewLibraryVideo(formData: FormData) {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("review_library_video", {
+    p_id: String(formData.get("id")),
+    p_status: String(formData.get("status")),
+    p_note: String(formData.get("note") ?? ""),
+  });
+  if (error) throw new Error(error.message);
+  revalidatePath("/admin");
+}
+
+// Records a report's outcome; removal and suspension take effect in the database.
+export async function resolveReport(formData: FormData) {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("resolve_report", {
+    p_id: Number(formData.get("id")),
+    p_outcome: String(formData.get("outcome")),
+    p_escalated: formData.get("escalated") === "on",
+    p_note: String(formData.get("note") ?? ""),
+  });
+  if (error) throw new Error(error.message);
+  revalidatePath("/admin");
+}

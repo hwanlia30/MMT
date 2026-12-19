@@ -2,11 +2,19 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SetupNotice } from "@/components/SetupNotice";
-import { STATUS_LABELS, dueIn, focusLabel, formatDuration, formatKst, isOverdue } from "@/lib/critiques";
+import {
+  KIND_LABELS,
+  STATUS_LABELS,
+  dueIn,
+  focusLabel,
+  formatDuration,
+  formatKst,
+  goalLabel,
+  isOverdue,
+} from "@/lib/critiques";
+import { instructorPieceLabel, pieceLabel, studentLabel, type InstructorRequest } from "@/lib/requests";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { REQUEST_SELECT, pieceLabel, type RequestRow } from "@/lib/requests";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
-import { withdrawRequest } from "./actions";
 
 const ACTIVE = ["unassigned", "assigned", "in_progress"];
 
@@ -28,87 +36,84 @@ async function Critiques({ searchParams }: Pick<PageProps<"/critiques">, "search
   const { profile } = await getCurrentUser();
   if (!profile) redirect("/login");
   if (profile.role === "admin") redirect("/admin");
-  const { submitted, delivered } = await searchParams;
-
-  const supabase = await createClient();
-  const [{ data: balance }, { data: requests, error }] = await Promise.all([
-    supabase.rpc("credit_balance"),
-    supabase
-      .from("critique_requests")
-      .select(REQUEST_SELECT)
-      .order("created_at", { ascending: false })
-      .returns<RequestRow[]>(),
-  ]);
-
-  if (error) return <p className="text-sm text-red-700">Could not load critiques: {error.message}</p>;
-
-  return profile.role === "instructor" ? (
-    <InstructorQueue requests={requests ?? []} delivered={Boolean(delivered)} />
-  ) : (
-    <StudentRequests
-      requests={requests ?? []}
-      balance={balance ?? 0}
-      submitted={Boolean(submitted)}
-    />
-  );
+  const { delivered } = await searchParams;
+  return profile.role === "instructor" ? <InstructorQueue delivered={Boolean(delivered)} /> : <StudentSubmissions />;
 }
 
-function StudentRequests({
-  requests,
-  balance,
-  submitted,
-}: {
-  requests: RequestRow[];
-  balance: number;
-  submitted: boolean;
-}) {
+type StudentSubmission = {
+  id: string;
+  kind: string;
+  goal: string;
+  created_at: string;
+  duration_seconds: number;
+  piece_text: string | null;
+  pieces: { title: string; composers: { name: string } } | null;
+  movements: { number: number; title: string } | null;
+  critique_requests: { id: string; status: string; instructor: { display_name: string | null } | null }[];
+};
+
+async function StudentSubmissions() {
+  const supabase = await createClient();
+  const [{ data: balance }, { data: subs, error }] = await Promise.all([
+    supabase.rpc("credit_balance"),
+    supabase
+      .from("submissions")
+      .select(
+        "id, kind, goal, created_at, duration_seconds, piece_text, pieces(title, composers(name)), movements(number, title), critique_requests(id, status, instructor:profiles!critique_requests_instructor_id_fkey(display_name))",
+      )
+      .order("created_at", { ascending: false })
+      .returns<StudentSubmission[]>(),
+  ]);
+  if (error) return <p className="text-sm text-red-700">Could not load your submissions: {error.message}</p>;
+
   return (
     <>
       <h1 className="text-2xl font-semibold tracking-tight">My submissions</h1>
-      {submitted && (
-        <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">
-          Your performance was submitted. Its status below changes as the instructor works on it.
-        </p>
-      )}
-      <div className="flex items-center justify-between rounded-lg border border-zinc-200 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white p-4">
         <span className="text-sm">
-          Credits remaining: <strong>{balance}</strong>
+          Learner-plan credits: <strong>{balance ?? 0}</strong>
         </span>
-        <Link
-          href="/critiques/new"
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
-        >
+        <Link href="/critiques/new" className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700">
           Request a critique
         </Link>
       </div>
-
-      {requests.length === 0 ? (
-        <p className="text-sm text-zinc-600">You haven&apos;t submitted any performances yet.</p>
+      {(subs ?? []).length === 0 ? (
+        <p className="text-sm text-zinc-600">
+          You haven&apos;t sent a recording yet. New here? Start with a{" "}
+          <Link href="/critiques/new" className="underline">
+            free trial
+          </Link>{" "}
+          or{" "}
+          <Link href="/library" className="underline">
+            watch teachers in the library
+          </Link>
+          .
+        </p>
       ) : (
         <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white">
-          {requests.map((r) => (
-            <li key={r.id} className={`space-y-1 p-4 ${r.status === "cancelled" ? "opacity-60" : ""}`}>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-medium">{pieceLabel(r.submissions)}</span>
-                <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs">{STATUS_LABELS[r.status]}</span>
-              </div>
-              <p className="text-sm text-zinc-600">
-                {r.submissions.focus_tags.map(focusLabel).join(", ")} ·{" "}
-                {formatDuration(r.submissions.duration_seconds)} · {r.submissions.target_schools}
-              </p>
-              <p className="text-xs text-zinc-500">
-                Submitted {formatKst(r.created_at)}
-                {r.instructor?.display_name && ` · Instructor: ${r.instructor.display_name}`}
-                {r.due_at && ACTIVE.includes(r.status) && ` · Feedback due ${formatKst(r.due_at)}`}
-              </p>
-              {(r.status === "unassigned" || r.status === "assigned") && (
-                <form action={withdrawRequest}>
-                  <input type="hidden" name="request_id" value={r.id} />
-                  <button className="text-xs text-zinc-600 underline hover:text-red-700">
-                    Withdraw and get the credit back
-                  </button>
-                </form>
-              )}
+          {(subs ?? []).map((s) => (
+            <li key={s.id}>
+              <Link href={`/submissions/${s.id}`} className="block space-y-1 p-4 hover:bg-zinc-50">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="font-medium">{pieceLabel(s)}</span>
+                  <span className="text-xs text-zinc-500">
+                    {KIND_LABELS[s.kind]} · {formatKst(s.created_at)}
+                  </span>
+                </div>
+                <p className="text-sm text-zinc-600">
+                  {goalLabel(s.goal)} · {formatDuration(s.duration_seconds)}
+                </p>
+                <p className="flex flex-wrap gap-2 text-xs">
+                  {s.critique_requests.map((r) => (
+                    <span
+                      key={r.id}
+                      className={`rounded px-2 py-0.5 ${r.status === "delivered" || r.status === "rated" ? "bg-emerald-100 text-emerald-900" : "bg-zinc-100"}`}
+                    >
+                      {r.instructor?.display_name ?? "Any teacher"}: {STATUS_LABELS[r.status]}
+                    </span>
+                  ))}
+                </p>
+              </Link>
             </li>
           ))}
         </ul>
@@ -117,12 +122,17 @@ function StudentRequests({
   );
 }
 
-function InstructorQueue({ requests, delivered }: { requests: RequestRow[]; delivered: boolean }) {
-  // Soonest deadline first (PRD v2 FR-1.3.4).
-  const open = requests
-    .filter((r) => ACTIVE.includes(r.status))
-    .sort((a, b) => (a.due_at ?? "").localeCompare(b.due_at ?? ""));
-  const done = requests.filter((r) => !ACTIVE.includes(r.status) && r.status !== "cancelled");
+async function InstructorQueue({ delivered }: { delivered: boolean }) {
+  const supabase = await createClient();
+  const [{ data, error }, { data: matches }] = await Promise.all([
+    supabase.rpc("instructor_requests"),
+    supabase.rpc("list_matches"),
+  ]);
+  if (error) return <p className="text-sm text-red-700">Could not load your queue: {error.message}</p>;
+  const requests = (data ?? []) as InstructorRequest[];
+  const open = requests.filter((r) => ACTIVE.includes(r.status));
+  const done = requests.filter((r) => !ACTIVE.includes(r.status));
+  const students = (matches ?? []) as { id: number; created_at: string; student_name: string | null; student_email: string }[];
 
   return (
     <>
@@ -136,35 +146,31 @@ function InstructorQueue({ requests, delivered }: { requests: RequestRow[]; deli
       {open.length > 0 && (
         <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white">
           {open.map((r) => (
-            <li key={r.id} className="space-y-1 p-4">
+            <li key={r.request_id} className="space-y-1 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-medium">
-                  {r.submissions.student?.display_name || "Student"} · {pieceLabel(r.submissions)}
+                  {studentLabel(r)} · {instructorPieceLabel(r)}
                 </span>
                 {r.due_at && (
-                  <span
-                    className={`rounded px-2 py-0.5 text-xs ${
-                      isOverdue(r.due_at) ? "bg-red-100 text-red-800" : "bg-zinc-100"
-                    }`}
-                  >
+                  <span className={`rounded px-2 py-0.5 text-xs ${isOverdue(r.due_at) ? "bg-red-100 text-red-800" : "bg-zinc-100"}`}>
                     {dueIn(r.due_at)}
                   </span>
                 )}
               </div>
               <p className="text-sm text-zinc-600">
-                {r.submissions.instruments.name} · {r.submissions.focus_tags.map(focusLabel).join(", ")} ·{" "}
-                {formatDuration(r.submissions.duration_seconds)} · {r.submissions.target_schools}, audition{" "}
-                {r.submissions.audition_date}
+                {KIND_LABELS[r.kind]} · {r.instrument} · {goalLabel(r.goal)}
+                {r.target_schools && ` (${r.target_schools})`} · {r.focus_tags.map(focusLabel).join(", ")} ·{" "}
+                {formatDuration(r.duration_seconds)}
               </p>
-              {r.submissions.question && (
-                <p className="text-sm text-zinc-700">&ldquo;{r.submissions.question}&rdquo;</p>
-              )}
+              <p className="text-sm text-zinc-800">
+                <span className="font-medium">Request:</span> {r.special_request}
+              </p>
               <div className="flex items-center justify-between gap-2 pt-1">
                 <span className="text-xs text-zinc-500">
                   {STATUS_LABELS[r.status]} · due {r.due_at && formatKst(r.due_at)}
                 </span>
                 <Link
-                  href={`/critiques/${r.id}/studio`}
+                  href={`/critiques/${r.request_id}/studio`}
                   className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700"
                 >
                   {r.status === "in_progress" ? "Continue in Studio" : "Open in Studio"}
@@ -179,17 +185,34 @@ function InstructorQueue({ requests, delivered }: { requests: RequestRow[]; deli
           <h2 className="pt-4 font-semibold">Delivered</h2>
           <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white">
             {done.map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-2 p-4 text-sm">
+              <li key={r.request_id} className="flex items-center justify-between gap-2 p-4 text-sm">
                 <span>
-                  {r.submissions.student?.display_name || "Student"} · {pieceLabel(r.submissions)}
+                  {studentLabel(r)} · {instructorPieceLabel(r)}
                 </span>
-                <Link href={`/critiques/${r.id}/studio`} className="text-zinc-600 underline">
+                <Link href={`/critiques/${r.request_id}/studio`} className="text-zinc-600 underline">
                   View
                 </Link>
               </li>
             ))}
           </ul>
         </>
+      )}
+      <h2 className="pt-4 font-semibold">Students who chose to continue with you</h2>
+      {students.length === 0 ? (
+        <p className="text-sm text-zinc-600">
+          None yet. After reading your critique, a student can choose to continue with you.
+        </p>
+      ) : (
+        <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white">
+          {students.map((m) => (
+            <li key={m.id} className="flex flex-wrap justify-between gap-2 p-4 text-sm">
+              <span className="font-medium">{m.student_name ?? "Student"}</span>
+              <span className="text-zinc-600">
+                {m.student_email} · since {formatKst(m.created_at)}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
     </>
   );

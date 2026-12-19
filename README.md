@@ -1,23 +1,38 @@
 # VirtuosoConnect
 
 Expert critique and masterclasses for Korean music university entrance exam
-preparation (음대 입시). It follows **PRD v2**, whose MVP is the Critique Studio (E1).
-Built so far:
+preparation (음대 입시). It follows the **pilot PRD (Dec 20)** in the VirtuosoConnect
+Workspace doc. Built so far:
 
-1. **Accounts**: Supabase login with student, instructor and admin roles.
-2. **Repertoire data**: pieces, movements and exam requirements, used by the upload
-   form (the `/repertoire` browser belongs to the later library, E8).
-3. **Upload & request (US-1.2, US-1.3)**: a student uploads a performance (resumable,
-   up to 15 min / 2 GB), picks an instructor or "any available", and spends 1 credit.
-   Instructors see a queue sorted by deadline (5 business days).
-4. **Pilot console (part of US-1.7)** at `/admin`: assign requests, change roles, grant credits.
-5. **Critique Studio (US-1.4, US-1.5)** at `/critiques/<request id>/studio`: the instructor
-   marks segments on the student's video, tags and comments each one, attaches demo clips,
-   writes a summary and delivers. Active studio time is measured for the pilot goal.
-6. **Privacy consent**: students accept the (draft) notice at `/privacy` before their first upload.
+1. **Accounts**: Supabase login with student, teacher (`instructor`) and admin roles.
+   Each person edits their own profile at `/account`.
+2. **Video library** (`/library`): teachers upload their own performances with chapters
+   and a "how you shape it" note; an admin publishes or rejects each one. Anyone can
+   browse; signing in is needed to watch.
+3. **Teacher profiles** (`/teachers`): instruments, background, a sample critique,
+   library videos and the average rating.
+4. **Requests** (`/critiques/new`): a **free trial** sends one recording to 2–3 teachers
+   (one active trial per student); a **learner plan** request goes to one teacher (or "any
+   available") for 1 credit. Every request has a goal and a required "what should the
+   teacher focus on" note.
+5. **Anonymous by default**: the teacher sees a student code (`S-XXXXXX`), instrument,
+   piece, goal and request, never the student's name or account.
+6. **Critique Studio** at `/critiques/<request id>/studio`: segments on the video, tags,
+   comments, demo clips, summary, deliver. Active studio time is measured.
+7. **Compare view** at `/submissions/<id>`: each teacher's critique side by side, the
+   student's video looping the chosen segment with the teacher's demo beside it.
+8. **Rating and "Continue with this teacher"**: the student rates each critique once and
+   can choose a teacher; that records a **match** (the teacher then sees the student's
+   name and email; the admin arranges lessons and payment by hand).
+9. **Reports & safety**: anyone signed in can report a teacher, student, critique or
+   library video. The admin records an outcome (no action, warning, content removed,
+   account suspended) and can mark it escalated; suspended accounts can't request or
+   critique.
+10. **Admin console** (`/admin`): assign requests, review library videos, resolve reports,
+    change roles, grant credits, suspend, see matches and the admin log.
 
-Next: the student viewer (US-1.6) with rating, a set-password page for invited testers, and
-deployment.
+Not in the pilot (by hand or later): payments, teacher verification, Etude / Sonata /
+Concerto tiers, email notifications.
 
 ## Getting started
 
@@ -40,6 +55,17 @@ You need [Node.js](https://nodejs.org) (LTS) and a free [Supabase](https://supab
 
    Open <http://localhost:3000> and create an account.
 
+**Or run Supabase on your own computer** (needs [Docker](https://www.docker.com)):
+
+```bash
+npx supabase init            # once; then set storage file_size_limit to "2GiB" in supabase/config.*
+npx supabase start           # prints the local URL and publishable key for .env.local
+npx supabase db reset        # applies every migration and seed.sql
+```
+
+The local dashboard is at <http://127.0.0.1:54323> and sign-up emails land in the
+local mail viewer at <http://127.0.0.1:54324>.
+
 ### Running the pilot
 
 **Make yourself the admin (once).** Sign up in the app, then run this in the Supabase
@@ -52,11 +78,17 @@ where id = (select id from auth.users where email = 'you@example.com');
 
 Everything else happens on the **Admin** page (`/admin`):
 
-- **People:** switch someone to *Instructor*, and add (or remove, with a negative
-  number) critique credits for students.
-- **Open requests:** requests sent to "any available instructor" wait here, highlighted;
-  pick an instructor and press *Assign*. Requests that haven't been started can be
-  reassigned.
+- **People:** switch someone to *Teacher*, add (or remove, with a negative number)
+  critique credits, or **suspend** an account.
+- **Teachers must list their instruments** on `/account` before they appear on
+  `/teachers` or can be picked for a request of that instrument.
+- **Open requests:** learner-plan requests sent to "any available teacher" wait here;
+  pick a teacher and press *Assign*.
+- **Library:** publish or reject (with a note) each video a teacher uploads.
+- **Reports:** record an outcome. *Content removed* on a library video hides it;
+  *Account suspended* suspends the reported person.
+- **Matches:** every "continue with this teacher", with both people's emails.
+- **Admin log:** credit grants, role changes, assignments, library reviews and reports.
 
 **Limiting access to invited people:** in Supabase, *Authentication → Sign In / Providers*,
 turn off "Allow new users to sign up", then invite each tester from
@@ -79,41 +111,53 @@ short clips.
 | `src/app/login/` | Sign in / sign up forms and their server actions |
 | `src/app/auth/confirm/` | Where the sign-up confirmation email link lands |
 | `src/app/repertoire/` | The repertoire browser (filters are in the URL, so results are shareable) |
-| `src/app/critiques/` | Student "My submissions" / instructor "Critique queue", and the submission form (`new/`) |
-| `src/app/admin/` | Pilot console: assign requests, change roles, grant credits |
+| `src/app/critiques/` | Student "My submissions" / teacher queue and matches, and the request form (`new/`) |
+| `src/app/submissions/[id]/` | Student compare view: critiques side by side, rating, "Continue with this teacher" |
+| `src/app/library/` | Video library: browse, watch with chapters (`[id]/`), upload (`new/`), "My uploads" (`mine/`) |
+| `src/app/teachers/` | Public teacher list and profile pages |
+| `src/app/account/` | Edit your own profile (teachers: instruments, background, sample critique) |
+| `src/app/admin/` | Pilot console: requests, library review, reports, people, matches, log |
+| `src/components/ReportButton.tsx`, `src/lib/report.ts` | "Report" button and its server action |
 | `src/app/critiques/[id]/studio/` | The instructor Studio: `page.tsx` loads the request and private video links, `Studio.tsx` holds the draft, keyboard, auto-save and studio time, `Timeline.tsx` and `SegmentEditor.tsx` are its parts, `time/route.ts` receives studio time |
 | `src/app/privacy/` | Draft privacy notice (replace with reviewed text, then bump `PRIVACY_VERSION`) |
 | `src/components/VideoPlayer.tsx` | Shared video player: speed, ±5 s, frame step, loop a range; controlled through a ref |
 | `src/lib/segments.ts` | What a segment is (times in ms, tag, comment, demo), limits, colours, time formatting |
 | `src/lib/upload.ts` | Resumable video upload (tus): survives dropped connections and page reloads |
 | `src/lib/critiques.ts` | Shared settings: focus tags, size limits, status labels, date formatting |
-| `src/lib/requests.ts` | How the list pages load a request (piece, student, instructor, deadline) |
+| `src/lib/requests.ts` | How the list pages load a request, and how a teacher's anonymous view is labelled |
+| `src/lib/library.ts`, `src/lib/teachers.ts`, `src/lib/pieces.ts` | Loading library videos, teachers with ratings, and piece options |
 
 ## How a critique request works
 
-1. The student picks instrument, piece (or types it in if it isn't listed), movement,
-   target school(s), audition date, 1–3 focus tags, an optional question, and an
-   instructor or "any available instructor". The video can be up to 15 minutes; the score
-   PDF is optional.
-2. The files upload **directly from the browser to Supabase Storage** into a private folder
-   named after the student. The video goes in 6 MB chunks, so a dropped connection or a
-   page reload continues where it stopped instead of restarting.
-3. The database function `submit_critique_request()` checks everything in one step (the
-   user is a student, the files are in *their* folder, they have a credit, the instructor
-   exists), then saves the **submission**, creates the **request** and spends **1 credit**
-   together.
-4. A chosen instructor is assigned immediately; otherwise the request waits for the admin.
+1. The student picks **free trial** or **learner plan**, then instrument, piece (or types
+   it in if it isn't listed), movement, goal (audition, festival, competition, general),
+   the required "what should the teacher focus on" note (≤ 500 characters), 1–3 focus
+   tags, optional school and date, and the teacher(s): 2–3 for a trial, one or "any
+   available" for a plan. "Send anonymously" is on by default.
+2. The files upload **directly from the browser to Supabase Storage** under a random file
+   name (so the path reveals nothing about the student). The video goes in 6 MB chunks, so
+   a dropped connection or a page reload continues where it stopped.
+3. The database function `submit_critique_request()` checks everything in one step (an
+   active student, files they uploaded, each teacher teaches that instrument, one active
+   trial at a time, a credit for a plan request), then saves the **submission** and one
+   **request per teacher**, each with its own student code.
+4. A chosen teacher is assigned immediately; otherwise the request waits for the admin.
    On assignment the deadline is set to **5 business days** later (Korean time; weekends
    skipped, public holidays not yet).
-5. Until the instructor starts, the student can **withdraw**: the credit comes back and the
-   files are deleted.
+5. Until the teacher starts, the student can **withdraw** that request (a plan credit
+   comes back).
+6. Teachers read their queue through `instructor_requests()`, which returns only the
+   student code, piece, goal and request (plus the name if the student turned anonymity
+   off). Teachers can't read submissions or student profiles directly.
 
 Credits are an append-only **ledger**: grants are positive rows, spending is negative, and
 the balance is the sum. Nothing is edited or deleted, so every credit can be traced.
 
 **Known limits:** the video length comes from the student's browser and isn't re-checked on
 the server; files from abandoned uploads are not cleaned up; there is no transcoding to a
-smaller playback copy; deadlines ignore public holidays; no email notifications yet.
+smaller playback copy; deadlines ignore public holidays; no email notifications yet; phone
+video metadata (location, device) is not stripped and faces are not blurred, so "anonymous"
+hides the account, not what is visible in the video.
 
 ## The Critique Studio
 
@@ -143,17 +187,12 @@ from public.critiques c join public.profiles p on p.id = c.instructor_id
 where c.status = 'delivered' order by c.delivered_at;
 ```
 
-### For the student viewer (next)
+### The student's compare view
 
-- Read `critiques` (summary, `top_priority_ids`, rating columns are ready) and `segments`
-  for the request; students can only read them once `status = 'delivered'`.
-- Convert rows with `fromRow()` from `src/lib/segments.ts`, and use `formatRange()`,
-  `TAG_COLORS` and `focusLabel()` for display.
-- Play the student video with `<VideoPlayer>` and pass `loop={{ inMs, outMs }}` for the
-  selected segment; demo clips are in the private `demos` bucket (create signed URLs, as
-  `studio/page.tsx` does).
-- Rating: the `critiques.rating`, `rating_comment`, `rated_at` columns exist; add a database
-  function that lets the request's student set them once, and moves the request to `rated`.
+`/submissions/<id>` shows every delivered critique as a card. Picking a segment loops that
+passage in the student's video, with the teacher's demo clip beside it. Each card has
+the summary, top priorities, a one-time 1–5 star rating (`rate_critique()`), **Continue
+with this teacher** (`continue_with_teacher()`, which records a match) and **Report**.
 
 ## The taxonomy model
 
@@ -179,12 +218,18 @@ made up. Replace it with the real lists from each university's 모집요강 and 
 - Users can read their own profile and change their display name, but **not their role**.
 - Sign-up can request `student` or `instructor`; anything else becomes `student`.
   Admins are only ever set by hand in the database.
-- Students see only their own submissions, credits and files. An instructor sees a
-  request, the student's name, and can open the video and score, only while it is assigned
-  to them. Signed-in users can see the list of instructors' names.
+- Students see only their own submissions, credits and files. A teacher sees an assigned
+  request only through `instructor_requests()` (student code, not name, unless the
+  student chose otherwise) and can open its video and score only while assigned.
+  After a "continue with this teacher" match, both sides see each other's name and email.
+- Teacher profiles (instruments, background, sample critique, ratings) and published
+  library videos are public; library files need a sign-in. Pending or rejected videos are
+  visible only to their teacher and admins.
+- Reports can only be filed as yourself and only resolved by an admin. Suspended accounts
+  can't send requests, open the Studio or upload.
 - A critique draft is visible only to its instructor; the student sees it (with its demo
   clips) once it is delivered. Segments and critiques change only through the Studio
   functions, and not at all after delivery.
 - Nobody can create or change a request or credit balance directly: requests come only
-  from `submit_critique_request()`, and assigning, role changes and credit grants are
-  admin-only (checked in the database, not just hidden in the page).
+  from `submit_critique_request()`, and assigning, role changes, credit grants, suspensions, library review
+  and report outcomes are admin-only (checked in the database, not just hidden in the page).

@@ -1,0 +1,168 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { SetupNotice } from "@/components/SetupNotice";
+import { KIND_LABELS, focusLabel, formatDuration, goalLabel } from "@/lib/critiques";
+import { pieceLabel } from "@/lib/requests";
+import { fromRow, type SegmentRow } from "@/lib/segments";
+import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
+import { Review, type ReviewCritique } from "./Review";
+
+export default function SubmissionPage({ params, searchParams }: PageProps<"/submissions/[id]">) {
+  return (
+    <div className="relative left-1/2 w-[min(100vw-2rem,1280px)] -translate-x-1/2 space-y-6">
+      {hasSupabaseEnv ? (
+        <Suspense fallback={<p className="text-sm text-zinc-600">Loading…</p>}>
+          <Submission params={params} searchParams={searchParams} />
+        </Suspense>
+      ) : (
+        <SetupNotice />
+      )}
+    </div>
+  );
+}
+
+type RequestWithCritique = {
+  id: string;
+  status: string;
+  due_at: string | null;
+  instructor: { id: string; display_name: string | null } | null;
+  // One critique per request, so Supabase returns a single object (or null
+  // until it is delivered: students can't read drafts).
+  critiques: {
+    summary: string;
+    top_priority_ids: string[];
+    rating: number | null;
+    rating_comment: string | null;
+    segments: SegmentRow[];
+  } | null;
+};
+
+async function Submission({ params, searchParams }: Pick<PageProps<"/submissions/[id]">, "params" | "searchParams">) {
+  const { id } = await params;
+  const { sent } = await searchParams;
+  const { profile } = await getCurrentUser();
+  if (!profile) redirect("/login");
+
+  const supabase = await createClient();
+  const [{ data: s }, { data: requests }, { data: matches }] = await Promise.all([
+    supabase
+      .from("submissions")
+      .select(
+        "id, kind, is_anonymous, goal, special_request, piece_text, target_schools, audition_date, focus_tags, duration_seconds, video_path, score_path, instruments(name), pieces(title, composers(name)), movements(number, title)",
+      )
+      .eq("id", id)
+      .maybeSingle<{
+        id: string;
+        kind: string;
+        is_anonymous: boolean;
+        goal: string;
+        special_request: string;
+        piece_text: string | null;
+        target_schools: string | null;
+        audition_date: string | null;
+        focus_tags: string[];
+        duration_seconds: number;
+        video_path: string;
+        score_path: string | null;
+        instruments: { name: string };
+        pieces: { title: string; composers: { name: string } } | null;
+        movements: { number: number; title: string } | null;
+      }>(),
+    // Critiques are visible to the student only once delivered (database rule).
+    supabase
+      .from("critique_requests")
+      .select(
+        "id, status, due_at, instructor:profiles!critique_requests_instructor_id_fkey(id, display_name), critiques(summary, top_priority_ids, rating, rating_comment, segments(id, in_ms, out_ms, focus_tag, comment, demo_path))",
+      )
+      .eq("submission_id", id)
+      .order("created_at")
+      .returns<RequestWithCritique[]>(),
+    supabase.from("matches").select("instructor_id"),
+  ]);
+
+  if (!s) {
+    return (
+      <p className="text-sm text-zinc-600">
+        This submission isn&apos;t yours.{" "}
+        <Link href="/critiques" className="underline">
+          Back
+        </Link>
+      </p>
+    );
+  }
+
+  const demoPaths = [
+    ...new Set(
+      (requests ?? []).flatMap((r) => (r.critiques?.segments ?? []).map((g) => g.demo_path)).filter(
+        (p): p is string => !!p,
+      ),
+    ),
+  ];
+  const [video, score, demos] = await Promise.all([
+    supabase.storage.from("performances").createSignedUrl(s.video_path, 3600),
+    s.score_path ? supabase.storage.from("scores").createSignedUrl(s.score_path, 3600) : Promise.resolve({ data: null }),
+    demoPaths.length ? supabase.storage.from("demos").createSignedUrls(demoPaths, 3600) : Promise.resolve({ data: [] }),
+  ]);
+  const demoUrl = new Map((demos.data ?? []).map((d) => [d.path, d.signedUrl]));
+  const matched = new Set((matches ?? []).map((m) => m.instructor_id));
+
+  const critiques: ReviewCritique[] = (requests ?? []).map((r) => {
+    const c = r.critiques;
+    return {
+      requestId: r.id,
+      status: r.status,
+      dueAt: r.due_at,
+      teacherId: r.instructor?.id ?? null,
+      teacherName: r.instructor?.display_name || (r.instructor ? "Teacher" : "Waiting for a teacher"),
+      delivered: !!c,
+      summary: c?.summary ?? "",
+      topPriorityIds: c?.top_priority_ids ?? [],
+      rating: c?.rating ?? null,
+      ratingComment: c?.rating_comment ?? null,
+      matched: !!r.instructor && matched.has(r.instructor.id),
+      segments: (c?.segments ?? [])
+        .map(fromRow)
+        .sort((a, b) => a.inMs - b.inMs)
+        .map((g) => ({ ...g, demoUrl: g.demoPath ? (demoUrl.get(g.demoPath) ?? null) : null })),
+    };
+  });
+
+  return (
+    <>
+      <div className="space-y-1">
+        <Link href="/critiques" className="text-sm text-zinc-600 hover:underline">
+          ← My submissions
+        </Link>
+        <h1 className="text-xl font-semibold tracking-tight">{pieceLabel(s)}</h1>
+        <p className="text-sm text-zinc-600">
+          {KIND_LABELS[s.kind]} · {s.instruments.name} · {goalLabel(s.goal)}
+          {s.target_schools && ` · ${s.target_schools}`} · {formatDuration(s.duration_seconds)} ·{" "}
+          {s.focus_tags.map(focusLabel).join(", ")} · {s.is_anonymous ? "sent anonymously" : "sent with your name"}
+          {score.data && (
+            <>
+              {" · "}
+              <a href={score.data.signedUrl} target="_blank" className="underline">
+                score
+              </a>
+            </>
+          )}
+        </p>
+        <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-950">
+          <span className="font-medium">Your request:</span> {s.special_request}
+        </p>
+      </div>
+      {sent && (
+        <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">
+          Sent. Each teacher&apos;s critique appears here when it&apos;s ready (within 5 business days).
+        </p>
+      )}
+      {video.data ? (
+        <Review videoUrl={video.data.signedUrl} critiques={critiques} />
+      ) : (
+        <p className="text-sm text-red-700">Could not load your video.</p>
+      )}
+    </>
+  );
+}
