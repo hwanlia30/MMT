@@ -58,7 +58,7 @@ You need [Node.js](https://nodejs.org) (LTS) and a free [Supabase](https://supab
 **Or run Supabase on your own computer** (needs [Docker](https://www.docker.com)):
 
 ```bash
-npx supabase init            # once; then set storage file_size_limit to "2GiB" in supabase/config.*
+# supabase/config.jsonc is in the repo (uploads up to 2 GiB)
 npx supabase start           # prints the local URL and publishable key for .env.local
 npx supabase db reset        # applies every migration and seed.sql
 ```
