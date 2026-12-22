@@ -27,6 +27,7 @@ type RequestWithCritique = {
   id: string;
   status: string;
   due_at: string | null;
+  student_choice: "keep" | "switch" | null;
   instructor: { id: string; display_name: string | null } | null;
   // One critique per request, so Supabase returns a single object (or null
   // until it is delivered: students can't read drafts).
@@ -46,11 +47,11 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
   if (!profile) redirect("/login");
 
   const supabase = await createClient();
-  const [{ data: s }, { data: requests }, { data: matches }] = await Promise.all([
+  const [{ data: s }, { data: requests }, { data: matches }, { data: balance }] = await Promise.all([
     supabase
       .from("submissions")
       .select(
-        "id, kind, is_anonymous, goal, special_request, piece_text, target_schools, audition_date, focus_tags, duration_seconds, video_path, score_path, instruments(name), pieces(title, composers(name)), movements(number, title)",
+        "id, kind, is_anonymous, goal, special_request, piece_text, target_schools, audition_date, focus_tags, duration_seconds, video_path, score_path, instrument_id, instruments(name), pieces(title, composers(name)), movements(number, title)",
       )
       .eq("id", id)
       .maybeSingle<{
@@ -66,6 +67,7 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
         duration_seconds: number;
         video_path: string;
         score_path: string | null;
+        instrument_id: number;
         instruments: { name: string };
         pieces: { title: string; composers: { name: string } } | null;
         movements: { number: number; title: string } | null;
@@ -74,12 +76,13 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
     supabase
       .from("critique_requests")
       .select(
-        "id, status, due_at, instructor:profiles!critique_requests_instructor_id_fkey(id, display_name), critiques(summary, top_priority_ids, rating, rating_comment, segments(id, in_ms, out_ms, focus_tag, comment, demo_path))",
+        "id, status, due_at, student_choice, instructor:profiles!critique_requests_instructor_id_fkey(id, display_name), critiques(summary, top_priority_ids, rating, rating_comment, segments(id, in_ms, out_ms, focus_tag, comment, demo_path))",
       )
       .eq("submission_id", id)
       .order("created_at")
       .returns<RequestWithCritique[]>(),
     supabase.from("matches").select("instructor_id"),
+    supabase.rpc("credit_balance"),
   ]);
 
   if (!s) {
@@ -122,6 +125,7 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
       rating: c?.rating ?? null,
       ratingComment: c?.rating_comment ?? null,
       matched: !!r.instructor && matched.has(r.instructor.id),
+      choice: r.student_choice,
       segments: (c?.segments ?? [])
         .map(fromRow)
         .sort((a, b) => a.inMs - b.inMs)
@@ -159,7 +163,7 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
         </p>
       )}
       {video.data ? (
-        <Review videoUrl={video.data.signedUrl} critiques={critiques} />
+        <Review videoUrl={video.data.signedUrl} critiques={critiques} tokens={balance ?? 0} instrumentId={s.instrument_id} />
       ) : (
         <p className="text-sm text-red-700">Could not load your video.</p>
       )}

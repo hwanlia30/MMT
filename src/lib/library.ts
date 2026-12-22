@@ -37,3 +37,16 @@ export const LIBRARY_STATUS_LABELS: Record<LibraryVideo["status"], string> = {
   rejected: "Not approved",
   hidden: "Hidden",
 };
+
+// "Composer: Title · Movement" back into its parts (for pre-filling forms).
+export function splitPieceLabel(label: string) {
+  const colon = label.indexOf(": ");
+  const composer = colon > 0 ? label.slice(0, colon) : "";
+  const rest = colon > 0 ? label.slice(colon + 2) : label;
+  const dot = rest.indexOf(" · ");
+  return {
+    composer,
+    title: dot >= 0 ? rest.slice(0, dot) : rest,
+    movement: dot >= 0 ? rest.slice(dot + 3) : "",
+  };
+}

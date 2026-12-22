@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SetupNotice } from "@/components/SetupNotice";
-import { loadPieceOptions } from "@/lib/pieces";
+import { loadComposerNames } from "@/lib/pieces";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { LibraryUploadForm } from "./LibraryUploadForm";
@@ -26,9 +26,9 @@ async function NewVideo() {
   if (!profile) redirect("/login");
   if (profile.role !== "instructor") return <p className="text-sm text-zinc-600">Only teachers can add library videos.</p>;
   const supabase = await createClient();
-  const [{ data: instruments }, pieces] = await Promise.all([
+  const [{ data: instruments }, composers] = await Promise.all([
     supabase.from("instruments").select("id, name").order("id"),
-    loadPieceOptions(supabase),
+    loadComposerNames(supabase),
   ]);
-  return <LibraryUploadForm instruments={instruments ?? []} pieces={pieces} userId={profile.id} />;
+  return <LibraryUploadForm instruments={instruments ?? []} composers={composers} userId={profile.id} />;
 }

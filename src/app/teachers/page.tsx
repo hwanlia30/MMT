@@ -1,23 +1,27 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { SetupNotice } from "@/components/SetupNotice";
+import { LIBRARY_SELECT, libraryPieceLabel, type LibraryVideo } from "@/lib/library";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { loadTeachers, ratingText } from "@/lib/teachers";
 
-export default function TeachersPage({ searchParams }: PageProps<"/teachers">) {
+const chip = (on: boolean) =>
+  `rounded-full border px-4 py-1.5 ${on ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white hover:border-zinc-900"}`;
+
+export default function MusiciansPage({ searchParams }: PageProps<"/teachers">) {
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Teachers</h1>
+      <div className="space-y-1">
+        <h1 className="text-3xl font-extrabold tracking-tight">Musicians</h1>
         <p className="text-sm text-zinc-600">
-          Experienced performers who critique recordings. Watch them play in the library, then try two or three
-          with one free recording.
+          Choose your instrument and look through each teacher&apos;s portfolio: how they play, how they teach, and
+          what students say. Looking is free.
         </p>
       </div>
       {hasSupabaseEnv ? (
         <Suspense fallback={<p className="text-sm text-zinc-600">Loading…</p>}>
-          <Teachers searchParams={searchParams} />
+          <Musicians searchParams={searchParams} />
         </Suspense>
       ) : (
         <SetupNotice />
@@ -26,49 +30,82 @@ export default function TeachersPage({ searchParams }: PageProps<"/teachers">) {
   );
 }
 
-async function Teachers({ searchParams }: Pick<PageProps<"/teachers">, "searchParams">) {
+async function Musicians({ searchParams }: Pick<PageProps<"/teachers">, "searchParams">) {
   const { instrument } = await searchParams;
   const supabase = await createClient();
   const [{ teachers, instruments }, { data: videos }] = await Promise.all([
     loadTeachers(supabase),
-    supabase.from("library_videos").select("instructor_id").eq("status", "published"),
+    supabase
+      .from("library_videos")
+      .select(LIBRARY_SELECT)
+      .eq("status", "published")
+      .order("created_at", { ascending: false })
+      .returns<LibraryVideo[]>(),
   ]);
-  const videoCount = new Map<string, number>();
-  for (const v of videos ?? []) videoCount.set(v.instructor_id, (videoCount.get(v.instructor_id) ?? 0) + 1);
+
+  // Each teacher's performances, newest first.
+  const videosOf = new Map<string, LibraryVideo[]>();
+  for (const v of videos ?? []) {
+    if (!v.instructor) continue;
+    videosOf.set(v.instructor.id, [...(videosOf.get(v.instructor.id) ?? []), v]);
+  }
   const shown = instrument ? teachers.filter((t) => t.instrument_ids.includes(Number(instrument))) : teachers;
+  const instrumentName = instruments.find((i) => String(i.id) === instrument)?.name;
 
   return (
     <>
-      <nav className="flex flex-wrap gap-2 text-sm">
-        <Link href="/teachers" className={`rounded-full border px-3 py-1 ${!instrument ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}>
+      <nav className="flex flex-wrap gap-2 text-sm" aria-label="Instrument">
+        <Link href="/teachers" className={chip(!instrument)}>
           All
         </Link>
         {instruments.map((i) => (
-          <Link
-            key={i.id}
-            href={`/teachers?instrument=${i.id}`}
-            className={`rounded-full border px-3 py-1 ${String(i.id) === instrument ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"}`}
-          >
+          <Link key={i.id} href={`/teachers?instrument=${i.id}`} className={chip(String(i.id) === instrument)}>
             {i.name}
           </Link>
         ))}
       </nav>
       {shown.length === 0 ? (
-        <p className="text-sm text-zinc-600">No teachers here yet.</p>
+        <p className="text-sm text-zinc-600">No {instrumentName ? `${instrumentName.toLowerCase()} ` : ""}teachers yet.</p>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
-          {shown.map((t) => (
-            <li key={t.id} className="rounded-lg border border-zinc-200 bg-white">
-              <Link href={`/teachers/${t.id}`} className="block space-y-1 p-4 hover:bg-zinc-50">
-                <p className="font-medium">{t.display_name ?? "Teacher"}</p>
-                <p className="text-sm text-zinc-600">{t.instrumentNames.join(", ") || "Instruments not set yet"}</p>
-                <p className="text-xs text-zinc-500">
-                  {ratingText(t.rating)} · {videoCount.get(t.id) ?? 0} library video{videoCount.get(t.id) === 1 ? "" : "s"}
-                </p>
-                {t.background && <p className="line-clamp-2 text-sm text-zinc-700">{t.background}</p>}
-              </Link>
-            </li>
-          ))}
+        <ul className="grid gap-5 sm:grid-cols-2">
+          {shown.map((t) => {
+            const mine = videosOf.get(t.id) ?? [];
+            const name = t.display_name ?? "Teacher";
+            return (
+              <li key={t.id}>
+                <Link
+                  href={`/teachers/${t.id}`}
+                  className="flex h-full flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-zinc-900 hover:shadow-md"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-zinc-900 text-lg font-bold text-amber-300">
+                      {name.slice(0, 1).toUpperCase()}
+                    </span>
+                    <span>
+                      <span className="block font-bold">{name}</span>
+                      <span className="block text-sm text-zinc-600">
+                        {t.instrumentNames.join(", ") || "Instruments not set yet"}
+                      </span>
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-500">
+                    {ratingText(t.rating)} · {mine.length} performance{mine.length === 1 ? "" : "s"}
+                  </p>
+                  {mine.length > 0 && (
+                    <ul className="space-y-1 text-sm">
+                      {mine.slice(0, 2).map((v) => (
+                        <li key={v.id} className="truncate">
+                          ▶ {libraryPieceLabel(v)}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {t.background && <p className="line-clamp-2 flex-1 text-sm text-zinc-700">{t.background}</p>}
+                  <span className="text-sm font-semibold">View portfolio →</span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
     </>

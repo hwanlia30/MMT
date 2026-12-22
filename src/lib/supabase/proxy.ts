@@ -24,7 +24,26 @@ export async function updateSession(request: NextRequest) {
   });
 
   // Must run before anything else touches the response.
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+
+  // Signed out, only the front (sign-in) page and a few public pages open.
+  // Everything else, including the library and musicians, needs an account.
+  const path = request.nextUrl.pathname;
+  if (!data?.claims && !isPublic(path)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    url.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
+    const redirect = NextResponse.redirect(url);
+    // Keep any refreshed auth cookies.
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    return redirect;
+  }
 
   return response;
+}
+
+const PUBLIC_PREFIXES = ["/login", "/auth", "/privacy"];
+
+function isPublic(path: string) {
+  return path === "/" || PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
 }

@@ -5,36 +5,35 @@ import { VideoPlayer, type VideoPlayerHandle } from "@/components/VideoPlayer";
 import { VIDEO_TYPES, formatDuration } from "@/lib/critiques";
 import { formatRange } from "@/lib/segments";
 import { readVideoDuration, resumableUpload } from "@/lib/upload";
-import type { InstrumentOption, PieceOption } from "@/app/critiques/new/SubmissionForm";
+import type { InstrumentOption } from "@/app/critiques/new/SubmissionForm";
+import { PieceFields, type PieceValue } from "@/components/PieceFields";
+import { formatPieceText, type ComposerName } from "@/lib/composers";
 import { submitLibraryVideo } from "../actions";
 
 type Chapter = { key: string; in_ms: number; out_ms: number; title: string; note: string };
 
 const field = "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm";
 const label = "block space-y-1 text-sm font-medium";
-const OTHER_PIECE = "other";
 const MAX_LIBRARY_BYTES = 2 * 1024 ** 3;
 
 export function LibraryUploadForm({
   instruments,
-  pieces,
+  composers,
   userId,
 }: {
   instruments: InstrumentOption[];
-  pieces: PieceOption[];
+  composers: ComposerName[];
   userId: string;
 }) {
   const player = useRef<VideoPlayerHandle>(null);
   const [instrumentId, setInstrumentId] = useState("");
-  const [pieceId, setPieceId] = useState("");
-  const [movementId, setMovementId] = useState("");
+  const [piece, setPiece] = useState<PieceValue>({ composer: "", title: "", movement: "" });
   const [video, setVideo] = useState<{ file: File; duration: number; url: string } | null>(null);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [markIn, setMarkIn] = useState<number | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
   const busy = progress !== null;
-  const piece = pieces.find((p) => String(p.id) === pieceId);
 
   async function pickVideo(file: File | undefined) {
     setError("");
@@ -69,8 +68,8 @@ export function LibraryUploadForm({
     const form = new FormData(event.currentTarget);
     setError("");
     if (!instrumentId) return setError("Choose the instrument.");
-    const pieceText = String(form.get("piece_text") ?? "").trim();
-    if (!piece && !(pieceId === OTHER_PIECE && pieceText)) return setError("Choose the piece, or type it in.");
+    if (!piece.composer.trim()) return setError("Type the composer.");
+    if (!piece.title.trim()) return setError("Type the piece.");
     if (!video) return setError("Add your performance video.");
     if (chapters.some((c) => !c.title.trim())) return setError("Give every chapter a title.");
     if (form.get("rights") !== "on") return setError("Confirm you have the right to share this recording.");
@@ -81,9 +80,9 @@ export function LibraryUploadForm({
       const path = await resumableUpload("library", `${userId}/${crypto.randomUUID()}.${ext}`, video.file, setProgress).done;
       const result = await submitLibraryVideo({
         instrumentId: Number(instrumentId),
-        pieceId: piece ? piece.id : null,
-        movementId: piece && movementId ? Number(movementId) : null,
-        pieceText: piece ? "" : pieceText,
+        pieceId: null,
+        movementId: null,
+        pieceText: formatPieceText(piece.composer, piece.title, piece.movement),
         title: String(form.get("title") ?? ""),
         explanation: String(form.get("explanation") ?? ""),
         videoPath: path,
@@ -110,8 +109,6 @@ export function LibraryUploadForm({
               value={instrumentId}
               onChange={(e) => {
                 setInstrumentId(e.target.value);
-                setPieceId("");
-                setMovementId("");
               }}
               disabled={busy}
               required
@@ -124,42 +121,8 @@ export function LibraryUploadForm({
               ))}
             </select>
           </label>
-          {instrumentId && (
-            <label className={label}>
-              <span>Piece</span>
-              <select className={field} value={pieceId} onChange={(e) => { setPieceId(e.target.value); setMovementId(""); }} disabled={busy} required>
-                <option value="">Choose a piece…</option>
-                {pieces
-                  .filter((p) => String(p.instrumentId) === instrumentId)
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                <option value={OTHER_PIECE}>Not listed</option>
-              </select>
-            </label>
-          )}
-          {pieceId === OTHER_PIECE && (
-            <label className={label}>
-              <span>Composer, title and movement</span>
-              <input name="piece_text" className={field} maxLength={300} disabled={busy} required />
-            </label>
-          )}
-          {piece && piece.movements.length > 0 && (
-            <label className={label}>
-              <span>Movement</span>
-              <select className={field} value={movementId} onChange={(e) => setMovementId(e.target.value)} disabled={busy}>
-                <option value="">Whole piece</option>
-                {piece.movements.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.number}. {m.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
         </div>
+        <PieceFields composers={composers} value={piece} onChange={setPiece} disabled={busy} />
         <label className={label}>
           <span>Title</span>
           <input name="title" className={field} maxLength={200} disabled={busy} required placeholder="e.g. Ciaccona, opening chords and first variation" />

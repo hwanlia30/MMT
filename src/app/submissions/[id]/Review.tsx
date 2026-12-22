@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { ReportButton } from "@/components/ReportButton";
 import { VideoPlayer, type VideoPlayerHandle } from "@/components/VideoPlayer";
-import { STATUS_LABELS, focusLabel, formatKst } from "@/lib/critiques";
+import { CRITIQUE_TOKENS, KEEP_LEARNING_TOKENS, STATUS_LABELS, focusLabel, formatKst } from "@/lib/critiques";
 import { TAG_COLORS, UNTAGGED_COLOR, formatRange, isPoint, type Segment } from "@/lib/segments";
 import { withdrawRequest } from "@/app/critiques/actions";
-import { continueWithTeacher, rateCritique } from "./actions";
+import { continueWithTeacher, declineTeacher, rateCritique } from "./actions";
 
 export type ReviewCritique = {
   requestId: string;
@@ -21,13 +21,25 @@ export type ReviewCritique = {
   rating: number | null;
   ratingComment: string | null;
   matched: boolean;
+  choice: "keep" | "switch" | null;
   segments: (Segment & { demoUrl: string | null })[];
 };
 
 // The student's review (PRD: compare view): their own video with the selected
 // passage looping, that teacher's demo beside it, and every teacher's critique
 // side by side below.
-export function Review({ videoUrl, critiques }: { videoUrl: string; critiques: ReviewCritique[] }) {
+// What the student needs to decide whether to keep a teacher.
+type ChoiceContext = { tokens: number; instrumentId: number };
+
+export function Review({
+  videoUrl,
+  critiques,
+  tokens,
+  instrumentId,
+}: {
+  videoUrl: string;
+  critiques: ReviewCritique[];
+} & ChoiceContext) {
   const player = useRef<VideoPlayerHandle>(null);
   const demo = useRef<HTMLVideoElement>(null);
   const [selected, setSelected] = useState<{ critique: number; segment: string } | null>(null);
@@ -89,7 +101,7 @@ export function Review({ videoUrl, critiques }: { videoUrl: string; critiques: R
 
       <div className={`grid gap-4 ${critiques.length > 1 ? "lg:grid-cols-3 md:grid-cols-2" : ""}`}>
         {critiques.map((c, i) => (
-          <CritiqueCard key={c.requestId} c={c} selectedId={selected?.critique === i ? selected.segment : null} onSelect={(g) => select(i, g)} />
+          <CritiqueCard key={c.requestId} c={c} context={{ tokens, instrumentId }} selectedId={selected?.critique === i ? selected.segment : null} onSelect={(g) => select(i, g)} />
         ))}
       </div>
     </div>
@@ -98,10 +110,12 @@ export function Review({ videoUrl, critiques }: { videoUrl: string; critiques: R
 
 function CritiqueCard({
   c,
+  context,
   selectedId,
   onSelect,
 }: {
   c: ReviewCritique;
+  context: ChoiceContext;
   selectedId: string | null;
   onSelect: (g: Segment) => void;
 }) {
@@ -176,7 +190,7 @@ function CritiqueCard({
             ))}
           </ul>
           <Rating c={c} />
-          <Continue c={c} />
+          <TeacherChoice c={c} context={context} />
           <ReportButton target="critique" id={c.requestId} label="Report this critique" />
         </>
       )}
@@ -238,36 +252,84 @@ function Rating({ c }: { c: ReviewCritique }) {
   );
 }
 
-function Continue({ c }: { c: ReviewCritique }) {
-  const [matched, setMatched] = useState(c.matched);
+const tokenWord = (n: number) => `${n} token${n === 1 ? "" : "s"}`;
+
+// After trying a teacher, the student says whether to keep learning with them.
+// Keeping them costs KEEP_LEARNING_TOKENS; trying someone else is a new
+// critique, which also costs tokens.
+function TeacherChoice({ c, context }: { c: ReviewCritique; context: ChoiceContext }) {
+  const [choice, setChoice] = useState<"keep" | "switch" | null>(c.matched ? "keep" : c.choice);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   if (!c.teacherId) return null;
-  if (matched) {
+  const otherTeachers = `/teachers?instrument=${context.instrumentId}`;
+
+  if (choice === "keep") {
     return (
       <p className="rounded-md bg-emerald-50 p-2 text-sm text-emerald-800">
-        You chose to continue with {c.teacherName}. They can now see your name and email to get in touch.
+        You&apos;re learning with {c.teacherName}. They can now see your name and email to get in touch.{" "}
+        <Link href={`/critiques/new?instructor=${c.teacherId}&instrument=${context.instrumentId}`} className="underline">
+          Send them your next recording
+        </Link>
       </p>
     );
   }
+  if (choice === "switch") {
+    return (
+      <p className="rounded-md bg-zinc-100 p-2 text-sm text-zinc-700">
+        You chose to try someone else. A critique from another teacher uses {tokenWord(CRITIQUE_TOKENS)}.{" "}
+        <Link href={otherTeachers} className="underline">
+          See other musicians
+        </Link>
+      </p>
+    );
+  }
+
+  const canKeep = context.tokens >= KEEP_LEARNING_TOKENS;
   return (
-    <div className="text-sm">
-      <button
-        type="button"
-        onClick={async () => {
-          if (
-            !confirm(
-              `Continue with ${c.teacherName}? We'll share your name and email with them so you can arrange regular lessons or a learner plan.`,
+    <div className="space-y-2 rounded-md border border-zinc-200 p-3 text-sm">
+      <p className="font-medium">Do you want to keep learning with {c.teacherName}?</p>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={busy || !canKeep}
+          onClick={async () => {
+            if (
+              !confirm(
+                `Keep learning with ${c.teacherName}? This uses ${tokenWord(KEEP_LEARNING_TOKENS)}, and we'll share your name and email with them.`,
+              )
             )
-          )
-            return;
-          const { error } = await continueWithTeacher(c.requestId);
-          if (error) setError(error);
-          else setMatched(true);
-        }}
-        className="rounded-md border border-zinc-900 px-3 py-1.5 font-medium hover:bg-zinc-900 hover:text-white"
-      >
-        Continue with this teacher
-      </button>
+              return;
+            setBusy(true);
+            const { error } = await continueWithTeacher(c.requestId);
+            setBusy(false);
+            if (error) setError(error);
+            else setChoice("keep");
+          }}
+          className="rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-white hover:bg-zinc-700 disabled:opacity-40"
+        >
+          Yes, keep this teacher ({tokenWord(KEEP_LEARNING_TOKENS)})
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            if (!confirm(`Not ${c.teacherName}? You can try another teacher; their critique uses ${tokenWord(CRITIQUE_TOKENS)}.`)) return;
+            setBusy(true);
+            const { error } = await declineTeacher(c.requestId);
+            setBusy(false);
+            if (error) setError(error);
+            else setChoice("switch");
+          }}
+          className="rounded-md border border-zinc-300 px-3 py-1.5 font-medium hover:bg-zinc-100"
+        >
+          Not for me, try someone else
+        </button>
+      </div>
+      <p className="text-xs text-zinc-500">
+        You have {tokenWord(context.tokens)}.
+        {!canKeep && " You need more tokens to keep this teacher; ask the VirtuosoConnect team."}
+      </p>
       {error && <p className="text-xs text-red-700">{error}</p>}
     </div>
   );

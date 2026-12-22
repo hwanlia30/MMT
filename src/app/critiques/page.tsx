@@ -71,7 +71,7 @@ async function StudentSubmissions() {
       <h1 className="text-2xl font-semibold tracking-tight">My submissions</h1>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white p-4">
         <span className="text-sm">
-          Learner-plan credits: <strong>{balance ?? 0}</strong>
+          Tokens: <strong>{balance ?? 0}</strong>
         </span>
         <Link href="/critiques/new" className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700">
           Request a critique
@@ -79,13 +79,13 @@ async function StudentSubmissions() {
       </div>
       {(subs ?? []).length === 0 ? (
         <p className="text-sm text-zinc-600">
-          You haven&apos;t sent a recording yet. New here? Start with a{" "}
+          You haven&apos;t sent a recording yet. Start by{" "}
+          <Link href="/teachers" className="underline">
+            looking at musicians&apos; portfolios
+          </Link>
+          , then{" "}
           <Link href="/critiques/new" className="underline">
-            free trial
-          </Link>{" "}
-          or{" "}
-          <Link href="/library" className="underline">
-            watch teachers in the library
+            request a critique
           </Link>
           .
         </p>

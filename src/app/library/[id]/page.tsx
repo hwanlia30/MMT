@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ReportButton } from "@/components/ReportButton";
 import { SetupNotice } from "@/components/SetupNotice";
 import { formatDuration } from "@/lib/critiques";
-import { LIBRARY_SELECT, LIBRARY_STATUS_LABELS, libraryPieceLabel, type LibraryVideo } from "@/lib/library";
+import { LIBRARY_SELECT, LIBRARY_STATUS_LABELS, libraryPieceLabel, splitPieceLabel, type LibraryVideo } from "@/lib/library";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { LibraryPlayer } from "./LibraryPlayer";
@@ -45,7 +45,13 @@ async function Video({ params }: Pick<PageProps<"/library/[id]">, "params">) {
   // Only signed-in people can play videos; links expire after an hour.
   const signed = profile ? await supabase.storage.from("library").createSignedUrl(v.video_path, 3600) : null;
   const chapters = [...(v.library_chapters ?? [])].sort((a, b) => a.in_ms - b.in_ms);
-  const requestHref = `/critiques/new?instrument=${v.instrument_id}${v.piece_id ? `&piece=${v.piece_id}` : ""}${v.instructor ? `&instructor=${v.instructor.id}` : ""}`;
+  // Fill in the request form with this teacher and the same piece.
+  const piece = splitPieceLabel(libraryPieceLabel(v));
+  const requestHref = `/critiques/new?${new URLSearchParams({
+    instrument: String(v.instrument_id),
+    ...(v.instructor ? { instructor: v.instructor.id } : {}),
+    ...piece,
+  })}`;
 
   return (
     <>

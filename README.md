@@ -5,15 +5,18 @@ preparation (음대 입시). It follows the **pilot PRD (Dec 20)** in the Virtuo
 Workspace doc. Built so far:
 
 1. **Accounts**: Supabase login with student, teacher (`instructor`) and admin roles.
-   Each person edits their own profile at `/account`.
+   Each person edits their own profile at `/account`. Signed out, the front page is the
+   sign-in page (logo in `public/logo.svg`); every other page except `/privacy` needs an
+   account. A free account can look at every portfolio.
 2. **Video library** (`/library`): teachers upload their own performances with chapters
    and a "how you shape it" note; an admin publishes or rejects each one. Anyone can
    browse; signing in is needed to watch.
-3. **Teacher profiles** (`/teachers`): instruments, background, a sample critique,
-   library videos and the average rating.
-4. **Requests** (`/critiques/new`): a **free trial** sends one recording to 2–3 teachers
-   (one active trial per student); a **learner plan** request goes to one teacher (or "any
-   available") for 1 credit. Every request has a goal and a required "what should the
+3. **Musicians** (`/teachers`, the "Musicians" tab): teachers listed by instrument, each
+   with a portfolio of performances, a sample critique, background and average rating.
+4. **Requests** (`/critiques/new`): a critique goes to one teacher (or "any available")
+   for 1 token. There is no free trial. Composer, piece and movement are typed freely;
+   the composer box suggests names and offers "Did you mean …?" for misspellings
+   (`src/lib/composers.ts`). Every request has a goal and a required "what should the
    teacher focus on" note.
 5. **Anonymous by default**: the teacher sees a student code (`S-XXXXXX`), instrument,
    piece, goal and request, never the student's name or account.
@@ -21,9 +24,11 @@ Workspace doc. Built so far:
    comments, demo clips, summary, deliver. Active studio time is measured.
 7. **Compare view** at `/submissions/<id>`: each teacher's critique side by side, the
    student's video looping the chosen segment with the teacher's demo beside it.
-8. **Rating and "Continue with this teacher"**: the student rates each critique once and
-   can choose a teacher; that records a **match** (the teacher then sees the student's
-   name and email; the admin arranges lessons and payment by hand).
+8. **Rating and "Keep learning with one teacher"**: the student rates each critique once,
+   then says whether they want to keep that teacher. Keeping them uses 3 tokens and
+   records a **match** (the teacher then sees the student's name and email; the admin
+   arranges lessons and payment by hand). "Not for me" is recorded too; trying another
+   teacher is a new critique and uses a token again.
 9. **Reports & safety**: anyone signed in can report a teacher, student, critique or
    library video. The admin records an outcome (no action, warning, content removed,
    account suspended) and can mark it escalated; suspended accounts can't request or

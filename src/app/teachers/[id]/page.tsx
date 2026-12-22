@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ReportButton } from "@/components/ReportButton";
 import { SetupNotice } from "@/components/SetupNotice";
-import { formatDuration } from "@/lib/critiques";
+import { CRITIQUE_TOKENS, KEEP_LEARNING_TOKENS, formatDuration } from "@/lib/critiques";
 import { LIBRARY_SELECT, libraryPieceLabel, type LibraryVideo } from "@/lib/library";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
@@ -42,58 +42,76 @@ async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) 
       <p className="text-sm text-zinc-600">
         This teacher isn&apos;t available.{" "}
         <Link href="/teachers" className="underline">
-          All teachers
+          All musicians
         </Link>
       </p>
     );
   }
 
+  const name = t.display_name ?? "Teacher";
+  const requestHref = `/critiques/new?instructor=${t.id}${t.instrument_ids[0] ? `&instrument=${t.instrument_ids[0]}` : ""}`;
+
   return (
     <>
-      <div className="space-y-1">
-        <Link href="/teachers" className="text-sm text-zinc-600 hover:underline">
-          ← Teachers
-        </Link>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.display_name ?? "Teacher"}</h1>
-        <p className="text-sm text-zinc-600">
-          {t.instrumentNames.join(", ") || "Instruments not set yet"} · {ratingText(t.rating)}
-        </p>
+      <Link href="/teachers" className="text-sm text-zinc-600 hover:underline">
+        ← Musicians
+      </Link>
+      <div className="flex flex-col gap-5 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:flex-row sm:items-center">
+        <span className="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-zinc-900 text-3xl font-bold text-amber-300">
+          {name.slice(0, 1).toUpperCase()}
+        </span>
+        <div className="flex-1 space-y-1">
+          <h1 className="text-3xl font-extrabold tracking-tight">{name}</h1>
+          <p className="text-sm text-zinc-600">
+            {t.instrumentNames.join(", ") || "Instruments not set yet"} · {ratingText(t.rating)} ·{" "}
+            {(videos ?? []).length} performance{(videos ?? []).length === 1 ? "" : "s"}
+          </p>
+        </div>
+        {profile?.role === "student" && (
+          <div className="space-y-1 text-center">
+            <Link
+              href={requestHref}
+              className="inline-block rounded-md bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-700"
+            >
+              Request a critique · {CRITIQUE_TOKENS} token{CRITIQUE_TOKENS === 1 ? "" : "s"}
+            </Link>
+            <p className="max-w-56 text-xs text-zinc-500">
+              Like their critique? Keep learning with {name} for {KEEP_LEARNING_TOKENS} tokens.
+            </p>
+          </div>
+        )}
       </div>
-      {(!profile || profile.role === "student") && (
-        <Link
-          href={`/critiques/new?instructor=${t.id}${t.instrument_ids[0] ? `&instrument=${t.instrument_ids[0]}` : ""}`}
-          className="inline-block rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700"
-        >
-          Request a critique from {t.display_name ?? "this teacher"}
-        </Link>
-      )}
-      <section className="space-y-2 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="font-semibold">Background</h2>
-        <p className="whitespace-pre-wrap text-sm text-zinc-800">{t.background || "Not added yet."}</p>
-      </section>
-      <section className="space-y-2 rounded-lg border border-zinc-200 bg-white p-4">
-        <h2 className="font-semibold">Sample critique</h2>
-        <p className="text-xs text-zinc-500">An example of how this teacher writes feedback.</p>
-        <p className="whitespace-pre-wrap text-sm text-zinc-800">{t.sample_critique || "Not added yet."}</p>
-      </section>
-      <section className="space-y-2">
-        <h2 className="font-semibold">In the library</h2>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold">Performances</h2>
         {(videos ?? []).length === 0 ? (
           <p className="text-sm text-zinc-600">No performances yet.</p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {(videos ?? []).map((v) => (
               <li key={v.id} className="rounded-lg border border-zinc-200 bg-white">
-                <Link href={`/library/${v.id}`} className="block p-3 hover:bg-zinc-50">
-                  <span className="font-medium">{v.title}</span>
-                  <span className="block text-sm text-zinc-600">
-                    {libraryPieceLabel(v)} · {formatDuration(v.duration_seconds)}
+                <Link href={`/library/${v.id}`} className="flex gap-3 p-3 hover:bg-zinc-50">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-zinc-900 text-amber-300">▶</span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{v.title}</span>
+                    <span className="block truncate text-sm text-zinc-600">
+                      {libraryPieceLabel(v)} · {formatDuration(v.duration_seconds)}
+                    </span>
                   </span>
                 </Link>
               </li>
             ))}
           </ul>
         )}
+      </section>
+      <section className="space-y-2 rounded-xl border border-zinc-200 bg-white p-5">
+        <h2 className="text-lg font-bold">How {name} teaches</h2>
+        <p className="text-xs text-zinc-500">A sample critique, to show how this teacher gives feedback.</p>
+        <p className="whitespace-pre-wrap text-sm text-zinc-800">{t.sample_critique || "Not added yet."}</p>
+      </section>
+      <section className="space-y-2 rounded-xl border border-zinc-200 bg-white p-5">
+        <h2 className="text-lg font-bold">Background</h2>
+        <p className="whitespace-pre-wrap text-sm text-zinc-800">{t.background || "Not added yet."}</p>
       </section>
       {profile && profile.id !== t.id && <ReportButton target="instructor" id={t.id} label="Report this teacher" />}
     </>

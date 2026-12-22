@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
+  CRITIQUE_TOKENS,
   FOCUS_TAGS,
   GOALS,
   MAX_FOCUS_TAGS,
@@ -14,57 +15,46 @@ import {
   VIDEO_TYPES,
   formatDuration,
 } from "@/lib/critiques";
+import { PieceFields, type PieceValue } from "@/components/PieceFields";
+import { formatPieceText, type ComposerName } from "@/lib/composers";
 import { createClient } from "@/lib/supabase/client";
 import { readVideoDuration, resumableUpload } from "@/lib/upload";
 import { acceptPrivacyNotice, createCritiqueRequest } from "./actions";
 
 export type InstrumentOption = { id: number; name: string };
 
-export type PieceOption = {
-  id: number;
-  label: string;
-  instrumentId: number;
-  movements: { id: number; number: number; title: string }[];
-};
-
 export type InstructorOption = { id: string; name: string; instrumentIds: number[]; rating: string | null };
-
-type Mode = "plan" | "trial";
 
 type Phase =
   | { name: "editing" }
   | { name: "uploading"; score: number; video: number }
   | { name: "saving" };
 
-// Value of the piece dropdown's "not listed" option.
-const OTHER_PIECE = "other";
-
 const field = "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm";
 const label = "block space-y-1 text-sm font-medium";
 
 export function SubmissionForm({
   instruments,
-  pieces,
+  composers,
   instructors,
   balance,
-  trialAvailable,
   hasConsent,
   initial,
 }: {
   instruments: InstrumentOption[];
-  pieces: PieceOption[];
+  composers: ComposerName[];
   instructors: InstructorOption[];
   balance: number;
-  trialAvailable: boolean;
   hasConsent: boolean;
-  initial: { instrumentId?: string; pieceId?: string; instructorId?: string };
+  initial: { instrumentId?: string; instructorId?: string; composer?: string; title?: string; movement?: string };
 }) {
-  const [mode, setMode] = useState<Mode>(balance > 0 || !trialAvailable ? "plan" : "trial");
   const [instrumentId, setInstrumentId] = useState(initial.instrumentId ?? "");
-  const [pieceId, setPieceId] = useState(initial.pieceId ?? "");
-  const [movementId, setMovementId] = useState("");
+  const [piece, setPiece] = useState<PieceValue>({
+    composer: initial.composer ?? "",
+    title: initial.title ?? "",
+    movement: initial.movement ?? "",
+  });
   const [planTeacher, setPlanTeacher] = useState(initial.instructorId ?? "");
-  const [trialTeachers, setTrialTeachers] = useState<string[]>(initial.instructorId ? [initial.instructorId] : []);
   const [focus, setFocus] = useState<string[]>([]);
   const [request, setRequest] = useState("");
   const [anonymous, setAnonymous] = useState(true);
@@ -76,8 +66,6 @@ export function SubmissionForm({
   // Files already in storage, so a failed final step doesn't re-upload them.
   const uploaded = useRef<{ video?: [File, string]; score?: [File, string] }>({});
 
-  const instrumentPieces = pieces.filter((p) => String(p.instrumentId) === instrumentId);
-  const piece = pieces.find((p) => String(p.id) === pieceId);
   const teachers = instructors.filter((t) => t.instrumentIds.includes(Number(instrumentId)));
   const busy = phase.name !== "editing";
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
@@ -125,23 +113,18 @@ export function SubmissionForm({
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const pieceText = String(form.get("piece_text") ?? "").trim();
     setError("");
     if (!instrumentId) return setError("Choose your instrument.");
-    if (!piece && !(pieceId === OTHER_PIECE && pieceText)) {
-      return setError("Choose the piece you are playing, or type it in.");
-    }
+    if (!piece.composer.trim()) return setError("Type the composer.");
+    if (!piece.title.trim()) return setError("Type the piece you are playing.");
     if (!String(form.get("goal") ?? "")) return setError("Choose what you are preparing for.");
     if (!request.trim()) return setError("Write your request: what should the teacher focus on?");
     if (focus.length < 1) return setError("Choose at least one focus tag.");
-    if (mode === "trial" && (trialTeachers.length < 2 || trialTeachers.length > 3)) {
-      return setError("Choose two or three teachers for your free trial.");
-    }
     if (anonymous && form.get("face_out") !== "on") {
       return setError("Confirm your face is out of the frame, or turn off anonymous sending.");
     }
     if (!video) return setError("Add your performance video.");
-    if (mode === "plan" && balance < 1) return setError("You have no critique credits left.");
+    if (balance < CRITIQUE_TOKENS) return setError("You don't have enough tokens for a critique.");
     if (!hasConsent && form.get("privacy") !== "on") {
       return setError("Please read and accept the privacy notice.");
     }
@@ -178,11 +161,11 @@ export function SubmissionForm({
 
       setPhase({ name: "saving" });
       const result = await createCritiqueRequest({
-        kind: mode,
+        kind: "plan",
         instrumentId: Number(instrumentId),
-        pieceId: piece ? piece.id : null,
-        movementId: piece && movementId ? Number(movementId) : null,
-        pieceText: piece ? "" : pieceText,
+        pieceId: null,
+        movementId: null,
+        pieceText: formatPieceText(piece.composer, piece.title, piece.movement),
         goal: String(form.get("goal")),
         specialRequest: request,
         targetSchools: String(form.get("target_schools") ?? ""),
@@ -192,7 +175,7 @@ export function SubmissionForm({
         scorePath,
         durationSeconds: Math.round(video.duration * 100) / 100,
         isAnonymous: anonymous,
-        instructorIds: mode === "trial" ? trialTeachers : planTeacher ? [planTeacher] : [],
+        instructorIds: planTeacher ? [planTeacher] : [],
       });
       // On success the action redirects, so we only get here on failure.
       setError(result.error);
@@ -202,33 +185,16 @@ export function SubmissionForm({
     setPhase({ name: "editing" });
   }
 
-  const modeButton = (value: Mode, title: string, detail: string, disabled: boolean) => (
-    <button
-      type="button"
-      disabled={busy || disabled}
-      onClick={() => setMode(value)}
-      aria-pressed={mode === value}
-      className={`flex-1 rounded-lg border p-4 text-left text-sm disabled:opacity-50 ${
-        mode === value ? "border-zinc-900 bg-white ring-1 ring-zinc-900" : "border-zinc-200 bg-white"
-      }`}
-    >
-      <span className="block font-semibold">{title}</span>
-      <span className="text-zinc-600">{detail}</span>
-    </button>
-  );
-
   return (
     <form onSubmit={submit} className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row">
-        {modeButton("plan", "Learner plan critique", `One teacher, uses 1 credit (you have ${balance}).`, balance < 1)}
-        {modeButton(
-          "trial",
-          "Free trial",
-          trialAvailable
-            ? "Send one recording to 2–3 teachers, compare their critiques, then choose."
-            : "You have already used your free trial.",
-          !trialAvailable,
-        )}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white p-4 text-sm">
+        <span>
+          A critique uses <strong>{CRITIQUE_TOKENS} token{CRITIQUE_TOKENS > 1 ? "s" : ""}</strong>. You have{" "}
+          <strong>{balance}</strong>.
+        </span>
+        <Link href="/teachers" target="_blank" className="underline">
+          Browse musicians&apos; portfolios
+        </Link>
       </div>
 
       <section className="space-y-4 rounded-lg border border-zinc-200 bg-white p-6">
@@ -240,10 +206,7 @@ export function SubmissionForm({
             value={instrumentId}
             onChange={(e) => {
               setInstrumentId(e.target.value);
-              setPieceId("");
-              setMovementId("");
               setPlanTeacher("");
-              setTrialTeachers([]);
             }}
             disabled={busy}
             required
@@ -256,55 +219,7 @@ export function SubmissionForm({
             ))}
           </select>
         </label>
-        {instrumentId && (
-          <label className={label}>
-            <span>Piece</span>
-            <select
-              className={field}
-              value={pieceId}
-              onChange={(e) => {
-                setPieceId(e.target.value);
-                setMovementId("");
-              }}
-              disabled={busy}
-              required
-            >
-              <option value="">Choose a piece…</option>
-              {instrumentPieces.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-              <option value={OTHER_PIECE}>My piece isn&apos;t listed</option>
-            </select>
-          </label>
-        )}
-        {pieceId === OTHER_PIECE && (
-          <label className={label}>
-            <span>Composer, title and movement</span>
-            <input
-              name="piece_text"
-              className={field}
-              disabled={busy}
-              maxLength={300}
-              required
-              placeholder="e.g. Ysaÿe, Sonata No. 3 “Ballade”"
-            />
-          </label>
-        )}
-        {piece && piece.movements.length > 0 && (
-          <label className={label}>
-            <span>Movement</span>
-            <select className={field} value={movementId} onChange={(e) => setMovementId(e.target.value)} disabled={busy}>
-              <option value="">Whole piece / several movements</option>
-              {piece.movements.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.number}. {m.title}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        <PieceFields composers={composers} value={piece} onChange={setPiece} disabled={busy} />
         <div className="grid gap-4 sm:grid-cols-3">
           <label className={label}>
             <span>Preparing for</span>
@@ -365,53 +280,41 @@ export function SubmissionForm({
       </section>
 
       <section className="space-y-3 rounded-lg border border-zinc-200 bg-white p-6">
-        <h2 className="font-semibold">3. {mode === "trial" ? "Choose 2–3 teachers" : "Choose a teacher"}</h2>
+        <h2 className="font-semibold">3. Choose a teacher</h2>
         {!instrumentId ? (
           <p className="text-sm text-zinc-600">Choose your instrument first.</p>
         ) : teachers.length === 0 ? (
           <p className="text-sm text-zinc-600">
-            No teachers for this instrument yet.{mode === "plan" && " The VirtuosoConnect team will find one."}
+            No teachers for this instrument yet. The VirtuosoConnect team will find one.
           </p>
-        ) : mode === "trial" ? (
+        ) : (
           <div className="space-y-2">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="radio" name="teacher" checked={planTeacher === ""} onChange={() => setPlanTeacher("")} disabled={busy} />
+              Any available teacher
+            </label>
             {teachers.map((t) => (
               <label key={t.id} className="flex items-center gap-2 text-sm">
                 <input
-                  type="checkbox"
-                  aria-label={`Trial teacher ${t.name}`}
-                  checked={trialTeachers.includes(t.id)}
-                  onChange={() => setTrialTeachers((l) => toggle(l, t.id, 3))}
-                  disabled={busy || (!trialTeachers.includes(t.id) && trialTeachers.length >= 3)}
+                  type="radio"
+                  name="teacher"
+                  checked={planTeacher === t.id}
+                  onChange={() => setPlanTeacher(t.id)}
+                  disabled={busy}
                 />
                 {t.name}
                 {t.rating && <span className="text-zinc-500">★ {t.rating}</span>}
                 <Link href={`/teachers/${t.id}`} target="_blank" className="text-xs text-zinc-500 underline">
-                  profile
+                  portfolio
                 </Link>
               </label>
             ))}
           </div>
-        ) : (
-          <select
-            name="instructor_id"
-            className={field}
-            disabled={busy}
-            value={planTeacher}
-            onChange={(e) => setPlanTeacher(e.target.value)}
-          >
-            <option value="">Any available teacher</option>
-            {teachers.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-                {t.rating ? ` ★ ${t.rating}` : ""}
-              </option>
-            ))}
-          </select>
         )}
         <p className="text-sm text-zinc-600">
           Feedback is due within 5 business days.{" "}
-          <Link href="/library" target="_blank" className="underline">
-            Watch teachers play in the library
+          <Link href="/teachers" target="_blank" className="underline">
+            Look at musicians&apos; portfolios
           </Link>{" "}
           to decide whom to ask.
         </p>
@@ -503,9 +406,7 @@ export function SubmissionForm({
           ? "Uploading…"
           : phase.name === "saving"
             ? "Sending…"
-            : mode === "trial"
-              ? "Send free trial"
-              : "Send (1 credit)"}
+            : `Send (${CRITIQUE_TOKENS} token${CRITIQUE_TOKENS > 1 ? "s" : ""})`}
       </button>
     </form>
   );

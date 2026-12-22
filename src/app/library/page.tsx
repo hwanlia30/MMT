@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { SetupNotice } from "@/components/SetupNotice";
+import { mentionsComposer } from "@/lib/composers";
 import { formatDuration } from "@/lib/critiques";
 import { LIBRARY_SELECT, libraryPieceLabel, type LibraryVideo } from "@/lib/library";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
@@ -34,24 +35,24 @@ export default function LibraryPage({ searchParams }: PageProps<"/library">) {
 
 async function Library({ searchParams }: Pick<PageProps<"/library">, "searchParams">) {
   const params = await searchParams;
-  const filters = { instrument: one(params.instrument), composer: one(params.composer), q: one(params.q).trim() };
+  const filters = { instrument: one(params.instrument), composer: one(params.composer).trim(), q: one(params.q).trim() };
   const { profile } = await getCurrentUser();
   const supabase = await createClient();
 
   let query = supabase.from("library_videos").select(LIBRARY_SELECT).eq("status", "published").order("created_at", { ascending: false });
   if (filters.instrument) query = query.eq("instrument_id", filters.instrument);
-  const [{ data, error }, { data: instruments }, { data: composers }] = await Promise.all([
+  const [{ data, error }, { data: instruments }] = await Promise.all([
     query.returns<LibraryVideo[]>(),
     supabase.from("instruments").select("id, name").order("id"),
-    supabase.from("composers").select("id, name").order("name"),
   ]);
   if (error) return <p className="text-sm text-red-700">Could not load the library: {error.message}</p>;
 
   // The pilot library is small, so composer and text filters run here.
+  // The composer filter forgives small typos ("Tchaikovski").
   const q = filters.q.toLowerCase();
   const videos = (data ?? []).filter(
     (v) =>
-      (!filters.composer || String(v.pieces?.composer_id) === filters.composer) &&
+      mentionsComposer(libraryPieceLabel(v), filters.composer) &&
       (!q || [v.title, libraryPieceLabel(v), v.instructor?.display_name ?? ""].some((t) => t.toLowerCase().includes(q))),
   );
 
@@ -81,14 +82,7 @@ async function Library({ searchParams }: Pick<PageProps<"/library">, "searchPara
         </label>
         <label className="flex flex-col gap-1 text-xs text-zinc-600">
           Composer
-          <select name="composer" defaultValue={filters.composer} className={select}>
-            <option value="">All</option>
-            {(composers ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <input name="composer" defaultValue={filters.composer} placeholder="Any composer" className={select} />
         </label>
         <label className="flex flex-col gap-1 text-xs text-zinc-600">
           Search

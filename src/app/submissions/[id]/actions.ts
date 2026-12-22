@@ -14,10 +14,19 @@ export async function rateCritique(requestId: string, rating: number, comment: s
   return { error: error?.message ?? null };
 }
 
-// Records a match; the teacher then sees the student's name and email.
+// Keeps the teacher: uses tokens and records a match; the teacher then sees
+// the student's name and email.
 export async function continueWithTeacher(requestId: string) {
   const supabase = await createClient();
   const { error } = await supabase.rpc("continue_with_teacher", { p_request_id: requestId });
+  revalidatePath("/submissions/[id]", "page");
+  return { error: error?.message ?? null };
+}
+
+// "Not for me": records that the student wants to try another teacher.
+export async function declineTeacher(requestId: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("decline_teacher", { p_request_id: requestId });
   revalidatePath("/submissions/[id]", "page");
   return { error: error?.message ?? null };
 }

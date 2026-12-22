@@ -87,6 +87,11 @@ export const MUSICIAN_TYPES = [
 ] as const;
 
 export const KIND_LABELS: Record<string, string> = {
-  plan: "Learner plan critique",
-  trial: "Free trial",
+  plan: "Critique",
+  trial: "Free trial (no longer offered)",
 };
+
+// Token prices. They must match the database: submit_critique_request() takes
+// 1 token per critique and continue_cost() is the price of keeping a teacher.
+export const CRITIQUE_TOKENS = 1;
+export const KEEP_LEARNING_TOKENS = 3;

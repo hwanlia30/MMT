@@ -1,54 +1,98 @@
+import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
+import { Landing } from "@/components/Landing";
 import { SetupNotice } from "@/components/SetupNotice";
+import { CRITIQUE_TOKENS, KEEP_LEARNING_TOKENS } from "@/lib/critiques";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 
-const paths = [
+const tokens = (n: number) => `${n} token${n === 1 ? "" : "s"}`;
+
+// The three ways to use VirtuosoConnect. Looking is free; a critique and
+// keeping a teacher use tokens. There is no free trial.
+const plans = [
   {
-    title: "Watch teachers play",
-    text: "The library has teachers' own performances of the pieces you're learning, with notes on how they shape each passage.",
-    href: "/library",
-    cta: "Open the library",
-  },
-  {
-    title: "Try teachers for free",
-    text: "Send one recording and one request to two or three teachers. Compare their critiques side by side, then choose.",
-    href: "/critiques/new",
-    cta: "Start a free trial",
-  },
-  {
-    title: "Keep learning with one teacher",
-    text: "The learner plan gives you regular critiques pinned to exact passages, for a fraction of the cost of weekly lessons.",
+    name: "Free",
+    price: "Free",
+    title: "Look at portfolios",
+    text: "Watch musicians play, read how they teach in their sample critiques, and find someone whose playing you love.",
     href: "/teachers",
-    cta: "Meet the teachers",
+    cta: "Browse musicians",
+  },
+  {
+    name: "Critique",
+    price: tokens(CRITIQUE_TOKENS),
+    title: "Get a critique",
+    text: "Send one recording to the musician you choose. Their feedback is pinned to the exact passages, within 5 business days.",
+    href: "/critiques/new",
+    cta: "Send a recording",
+  },
+  {
+    name: "Keep learning",
+    price: `${tokens(KEEP_LEARNING_TOKENS)} after a critique`,
+    title: "Keep learning with one teacher",
+    text: "After their critique, tell us if the teacher is right for you. Keep them, or try someone else with a new critique.",
+    href: "/critiques",
+    cta: "See my critiques",
   },
 ];
 
-export default function Home() {
+export default function Home({ searchParams }: PageProps<"/">) {
+  if (!hasSupabaseEnv) return <SetupNotice />;
   return (
-    <div className="space-y-8">
-      {!hasSupabaseEnv && <SetupNotice />}
-      <div className="space-y-3">
-        <h1 className="text-3xl font-semibold tracking-tight">VirtuosoConnect</h1>
-        <p className="max-w-2xl text-zinc-600">
-          Good teachers exist, but most students can&apos;t reach them: too expensive, too far away, or not in your
-          network. VirtuosoConnect brings experienced performers&apos; feedback on your playing to you, privately,
-          without stepping away from your own teacher.
-        </p>
+    <Suspense>
+      <HomeFor searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+// Signed out: the sign-in page. Signed in: the home screen.
+async function HomeFor({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
+  const { profile } = await getCurrentUser();
+  if (!profile) return <Landing searchParams={searchParams} />;
+
+  const supabase = await createClient();
+  const { data: balance } = profile.role === "student" ? await supabase.rpc("credit_balance") : { data: null };
+
+  return (
+    <div className="space-y-10">
+      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+        <Image src="/logo.svg" alt="" width={64} height={64} unoptimized />
+        <div className="space-y-1">
+          <h1 className="text-3xl font-extrabold tracking-tight">
+            Welcome{profile.display_name ? `, ${profile.display_name}` : ""}
+          </h1>
+          <p className="text-zinc-600">
+            {profile.role === "student"
+              ? `You have ${tokens(balance ?? 0)}.`
+              : profile.role === "instructor"
+                ? "Your critique requests and library uploads are under My critiques and Library."
+                : "Manage the pilot from the Admin page."}
+          </p>
+        </div>
       </div>
+
       <div className="grid gap-4 md:grid-cols-3">
-        {paths.map((p) => (
-          <Link key={p.href} href={p.href} className="space-y-2 rounded-lg border border-zinc-200 bg-white p-5 hover:border-zinc-400">
-            <h2 className="font-semibold">{p.title}</h2>
-            <p className="text-sm text-zinc-600">{p.text}</p>
-            <p className="text-sm font-medium underline">{p.cta}</p>
+        {plans.map((p) => (
+          <Link
+            key={p.name}
+            href={p.href}
+            className="group flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-zinc-900 hover:shadow-md"
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">{p.name}</span>
+              <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900">{p.price}</span>
+            </div>
+            <h2 className="text-lg font-bold">{p.title}</h2>
+            <p className="flex-1 text-sm text-zinc-600">{p.text}</p>
+            <span className="text-sm font-semibold group-hover:underline">{p.cta} →</span>
           </Link>
         ))}
       </div>
+
       <p className="text-sm text-zinc-500">
-        Anonymous by default: teachers see a student code, never your name, unless you choose to share it.{" "}
-        <Link href="/login" className="underline">
-          Sign in or sign up
-        </Link>
+        Anonymous by default: teachers see a student code, never your name, unless you keep learning with them.
       </p>
     </div>
   );

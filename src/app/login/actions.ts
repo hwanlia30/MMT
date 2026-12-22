@@ -5,7 +5,13 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 function loginError(message: string): never {
-  redirect(`/login?error=${encodeURIComponent(message)}`);
+  redirect(`/?error=${encodeURIComponent(message)}`);
+}
+
+// Only paths inside this site, so a link can't send people elsewhere.
+function safeNext(value: FormDataEntryValue | null) {
+  const next = typeof value === "string" ? value : "";
+  return next.startsWith("/") && !next.startsWith("//") ? next : "/";
 }
 
 export async function signIn(formData: FormData) {
@@ -15,7 +21,7 @@ export async function signIn(formData: FormData) {
     password: String(formData.get("password")),
   });
   if (error) loginError(error.message);
-  redirect("/");
+  redirect(safeNext(formData.get("next")));
 }
 
 export async function signUp(formData: FormData) {
@@ -35,7 +41,7 @@ export async function signUp(formData: FormData) {
   if (error) loginError(error.message);
 
   // With email confirmation on (Supabase's default) there is no session yet.
-  if (!data.session) redirect("/login?message=Check your email to confirm your account.");
+  if (!data.session) redirect("/?message=Check your email to confirm your account.");
   redirect("/");
 }
 
