@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  AnimatePresence,
-  motion,
-  useMotionValueEvent,
-  useScroll,
-  useTransform,
-} from "motion/react";
+import { AnimatePresence, motion, useMotionValueEvent, useScroll, useTransform } from "motion/react";
 import { useRef, useState } from "react";
 import { Staff, Violin } from "./Art";
 import { EASE } from "./motion";
@@ -23,35 +17,50 @@ const COMMENTS = [
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 // The main moment: as you scroll through this section the playhead moves along
-// a mock recording, and each teacher comment appears at its moment.
+// a mock recording and each teacher comment appears at its moment. Markers
+// (and comment cards) are clickable: the playhead jumps there and that
+// comment is highlighted.
 export function CritiqueDemo({ still }: { still: string | null }) {
   const ref = useRef<HTMLElement>(null);
   const reduce = useReduceMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
   const playhead = useTransform(scrollYProgress, [0.08, 0.92], [0, 1], { clamp: true });
-  const width = useTransform(playhead, (p) => `${p * 100}%`);
-  const [seconds, setSeconds] = useState(0);
-  useMotionValueEvent(playhead, "change", (p) => setSeconds(p * LENGTH));
 
-  const now = reduce ? LENGTH : seconds;
-  const shown = COMMENTS.filter((c) => now >= c.at);
+  const [scrolled, setScrolled] = useState(0); // seconds, from scrolling
+  const [revealed, setRevealed] = useState(0); // furthest point reached; comments stay once shown
+  const [jump, setJump] = useState<{ at: number; from: number } | null>(null); // a clicked marker
+
+  useMotionValueEvent(playhead, "change", (p) => {
+    const s = p * LENGTH;
+    setScrolled(s);
+    setRevealed((r) => Math.max(r, s));
+    // Scrolling on again hands the playhead back to the scroll.
+    setJump((j) => (j && Math.abs(s - j.from) > 1.5 ? null : j));
+  });
+
+  const scrollTime = reduce ? LENGTH : scrolled;
+  const now = jump ? jump.at : scrollTime;
+  const shown = COMMENTS.filter((c) => (reduce ? LENGTH : revealed) >= c.at);
+  const selected = jump?.at ?? null;
+  const select = (at: number) => setJump((j) => (j?.at === at ? null : { at, from: scrollTime }));
 
   return (
-    <section ref={ref} className={`relative bg-[linear-gradient(170deg,#3a1a14_0%,#5a2a1c_40%,#6b1f2b_75%,#2a1215_100%)] text-paper ${reduce ? "" : "h-[280vh]"}`}>
+    <section
+      ref={ref}
+      className={`relative bg-[linear-gradient(170deg,#3a1a14_0%,#5a2a1c_40%,#6b1f2b_75%,#2a1215_100%)] text-paper ${reduce ? "" : "h-[280vh]"}`}
+    >
       <div className={`${reduce ? "" : "sticky top-0 min-h-[100svh]"} flex items-center`}>
         <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-5 py-24 sm:px-8 lg:grid-cols-[1.4fr_1fr]">
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.25em] text-rosin">A critique, moment by moment</p>
-            <h2 className="mt-4 font-display text-3xl font-light tracking-tight sm:text-5xl">
-              Feedback where it happens.
-            </h2>
+            <h2 className="mt-4 font-display text-3xl font-light tracking-tight sm:text-5xl">Feedback where it happens.</h2>
 
             {/* Mock player (demo data) */}
             <div className="mt-10 overflow-hidden rounded-2xl border border-cream/15 bg-[#24130f] shadow-2xl shadow-black/30">
               <div className="relative aspect-video">
                 {still ? (
                   // eslint-disable-next-line @next/next/no-img-element -- optional local still
-                  <img src={still} alt="A student playing" className="absolute inset-0 h-full w-full object-cover opacity-70" />
+                  <img src={still} alt="A student playing" className="absolute inset-0 h-full w-full object-cover opacity-80" />
                 ) : (
                   <PracticeRoom />
                 )}
@@ -59,30 +68,43 @@ export function CritiqueDemo({ still }: { still: string | null }) {
                   Student S-4F2A · Violin · Bach, Partita No. 2
                 </div>
               </div>
-              <div className="space-y-3 px-4 pb-4 pt-3">
+              <div className="space-y-3 px-4 pb-4 pt-4">
                 <div className="relative h-1.5 rounded-full bg-paper/15">
                   <motion.div
                     className="absolute inset-y-0 left-0 rounded-full bg-cream/80"
-                    style={{ width: reduce ? "100%" : width }}
+                    animate={{ width: `${(now / LENGTH) * 100}%` }}
+                    transition={jump ? { duration: 0.5, ease: EASE } : { duration: 0 }}
                   />
                   {COMMENTS.map((c) => (
                     <AnimatePresence key={c.at}>
-                      {now >= c.at && (
-                        <motion.span
+                      {shown.includes(c) && (
+                        <motion.button
+                          type="button"
+                          onClick={() => select(c.at)}
+                          aria-label={`Jump to ${clock(c.at)}, ${c.tag}`}
+                          aria-pressed={selected === c.at}
                           initial={{ scale: 0, opacity: 0 }}
-                          animate={{ scale: 1, opacity: 1 }}
+                          animate={{ scale: selected === c.at ? 1.35 : 1, opacity: 1 }}
                           exit={{ scale: 0, opacity: 0 }}
-                          transition={{ duration: 0.5, ease: EASE }}
-                          className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#24130f] bg-rosin"
+                          whileHover={{ scale: 1.3 }}
+                          whileTap={{ scale: 0.9 }}
+                          transition={{ duration: 0.4, ease: EASE }}
+                          className="absolute top-1/2 -ml-3 -mt-3 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full"
                           style={{ left: `${(c.at / LENGTH) * 100}%` }}
-                          aria-hidden
-                        />
+                        >
+                          <span
+                            className={`block h-3.5 w-3.5 rounded-full border-2 border-[#24130f] transition-colors duration-300 ${
+                              selected === c.at ? "bg-cream" : "bg-rosin"
+                            }`}
+                          />
+                        </motion.button>
                       )}
                     </AnimatePresence>
                   ))}
                 </div>
                 <div className="flex justify-between font-mono text-xs text-paper/50">
                   <span>{clock(now)}</span>
+                  <span>{shown.length > 0 ? "Click a marker to jump" : ""}</span>
                   <span>{clock(LENGTH)}</span>
                 </div>
               </div>
@@ -97,15 +119,23 @@ export function CritiqueDemo({ still }: { still: string | null }) {
                   key={c.at}
                   layout
                   initial={{ opacity: 0, y: 16, scale: 0.97 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  animate={{ opacity: selected === null || selected === c.at ? 1 : 0.6, y: 0, scale: selected === c.at ? 1.03 : 1 }}
                   exit={{ opacity: 0, y: 8 }}
-                  transition={{ duration: 0.6, ease: EASE }}
-                  className="rounded-xl bg-cream p-5 text-ink shadow-lg shadow-black/20"
+                  transition={{ duration: 0.5, ease: EASE }}
                 >
-                  <p className="font-mono text-xs text-wine">
-                    {clock(c.at)} · {c.tag}
-                  </p>
-                  <p className="mt-2 font-medium">{c.text}</p>
+                  <button
+                    type="button"
+                    onClick={() => select(c.at)}
+                    aria-pressed={selected === c.at}
+                    className={`btn-press block w-full rounded-xl bg-cream p-5 text-left text-ink shadow-lg shadow-black/20 ${
+                      selected === c.at ? "ring-2 ring-rosin ring-offset-2 ring-offset-[#5a2a1c]" : "hover:bg-[#f5ecdc]"
+                    }`}
+                  >
+                    <span className="block font-mono text-xs text-wine">
+                      {clock(c.at)} · {c.tag}
+                    </span>
+                    <span className="mt-2 block font-medium">{c.text}</span>
+                  </button>
                 </motion.li>
               ))}
             </AnimatePresence>
@@ -116,7 +146,6 @@ export function CritiqueDemo({ still }: { still: string | null }) {
     </section>
   );
 }
-
 
 // Placeholder until public/critique-demo.jpg exists: a warm practice room with
 // window light, a staff on the wall and a violin.

@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "motion/react";
-import { Staff, Violin } from "./Art";
+import { motion, useMotionValue, useSpring } from "motion/react";
+import { DriftingStaff } from "./DriftingStaff";
+import { FloatingCard } from "./FloatingCard";
 import { CommentCard, TeacherCard } from "./HeroCards";
+import { InteractiveViolin } from "./InteractiveViolin";
 import { EASE } from "./motion";
 import { useReduceMotion } from "./useReduceMotion";
 
@@ -11,6 +13,17 @@ import { useReduceMotion } from "./useReduceMotion";
 // two example cards. public/hero.mp4, if present, plays faintly underneath.
 export function Hero({ video, poster }: { video: string | null; poster: string | null }) {
   const reduce = useReduceMotion();
+  // Mouse position over the hero, from -0.5 to 0.5, smoothed.
+  const rawX = useMotionValue(0);
+  const rawY = useMotionValue(0);
+  const mouseX = useSpring(rawX, { stiffness: 60, damping: 20 });
+  const mouseY = useSpring(rawY, { stiffness: 60, damping: 20 });
+  function track(e: React.PointerEvent<HTMLElement>) {
+    if (e.pointerType !== "mouse" || reduce) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    rawX.set((e.clientX - r.left) / r.width - 0.5);
+    rawY.set((e.clientY - r.top) / r.height - 0.5);
+  }
   const enter = (delay: number) => ({
     initial: { opacity: 0, y: 20 },
     animate: { opacity: 1, y: 0 },
@@ -18,7 +31,7 @@ export function Hero({ video, poster }: { video: string | null; poster: string |
   });
 
   return (
-    <section className="relative overflow-hidden bg-ink text-paper">
+    <section className="relative overflow-hidden bg-ink text-paper" onPointerMove={track} onPointerLeave={() => { rawX.set(0); rawY.set(0); }}>
       {video && !reduce && (
         <video className="absolute inset-0 h-full w-full object-cover opacity-30" src={video} poster={poster ?? undefined} autoPlay muted loop playsInline aria-hidden />
       )}
@@ -26,7 +39,7 @@ export function Hero({ video, poster }: { video: string | null; poster: string |
       {/* Faint staff lines across the background */}
       <div className="pointer-events-none absolute inset-x-0 top-[22%] space-y-24 text-cream/[0.07]">
         {[0, 1, 2].map((i) => (
-          <Staff key={i} length={2400} className="h-24 w-[2400px] max-w-none" />
+          <DriftingStaff key={i} length={2400} duration={70 + i * 15} reverse={i === 1} className="h-24 w-[2400px] max-w-none" />
         ))}
       </div>
 
@@ -54,12 +67,16 @@ export function Hero({ video, poster }: { video: string | null; poster: string |
 
         {/* Violin with the two example cards around it */}
         <motion.div {...enter(0.25)} className="relative mx-auto h-[420px] w-full max-w-md sm:h-[520px]">
-          <Violin className="absolute left-1/2 top-0 h-full -translate-x-1/2 rotate-[14deg] text-rosin/70" strokeWidth={1.6} />
+          <InteractiveViolin className="absolute left-1/2 top-0 h-full -translate-x-1/2 rotate-[14deg] text-rosin/70" strokeWidth={1.6} />
           <div className="absolute left-0 top-[12%] sm:-left-6">
-            <TeacherCard />
+            <FloatingCard mouseX={mouseX} mouseY={mouseY} depth={1}>
+              <TeacherCard />
+            </FloatingCard>
           </div>
           <div className="absolute bottom-[8%] right-0 sm:-right-4">
-            <CommentCard />
+            <FloatingCard mouseX={mouseX} mouseY={mouseY} depth={1.6} delay={1.2}>
+              <CommentCard />
+            </FloatingCard>
           </div>
         </motion.div>
       </div>

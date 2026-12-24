@@ -3,7 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "motion/react";
+import { useState } from "react";
+import { AnimatedWaveform } from "./AnimatedWaveform";
 import { Cello, PianoKeys, SoundWaves, Violin } from "./Art";
+import { PlayIcon } from "./HeroCards";
 import { EASE, fadeUp } from "./motion";
 
 // EXAMPLE CARDS: replace the names, instruments and schools with real
@@ -45,29 +48,58 @@ export function MusiciansPreview({ photos }: { photos: (string | null)[] }) {
       <ul className="mt-14 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
         {MUSICIANS.map((m, i) => (
           <motion.li key={m.name} {...fadeUp} transition={{ duration: 0.7, ease: EASE, delay: i * 0.1 }}>
-            <div className="group overflow-hidden rounded-2xl border border-wood/15 bg-white shadow-sm">
-              <div className={`relative aspect-[4/5] overflow-hidden ${m.bg}`}>
-                <div className="relative flex h-full w-full items-center justify-center transition-transform duration-700 ease-out group-hover:scale-105">
-                  {photos[i] ? (
-                    <Image src={photos[i]} alt={`${m.name}, ${m.instrument}`} fill sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover" />
-                  ) : (
-                    // Placeholder until public/musicians/musician-N.jpg exists.
-                    <span className={`flex h-full w-full items-center justify-center ${m.fg}`}>
-                      <InstrumentArt art={m.art} />
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="p-4">
-                <p className="font-semibold">{m.name}</p>
-                <p className="text-sm text-ink/60">{m.instrument}</p>
-                <p className="mt-1 truncate text-xs text-ink/45">{m.school}</p>
-              </div>
-            </div>
+            <MusicianCard m={m} photo={photos[i]} />
           </motion.li>
         ))}
       </ul>
       <p className="mt-6 text-xs text-ink/40">Example profiles. Sign in to see real portfolios.</p>
     </section>
+  );
+}
+
+// Lifts, shows a play button and a moving waveform on hover (mouse) or tap (phones).
+function MusicianCard({ m, photo }: { m: (typeof MUSICIANS)[number]; photo: string | null }) {
+  const [active, setActive] = useState(false);
+  return (
+    <motion.div
+      onHoverStart={() => setActive(true)}
+      onHoverEnd={() => setActive(false)}
+      onTap={(e) => {
+        if ((e as PointerEvent).pointerType !== "mouse") setActive((a) => !a);
+      }}
+      animate={{ y: active ? -8 : 0 }}
+      transition={{ duration: 0.4, ease: EASE }}
+      className={`cursor-pointer overflow-hidden rounded-2xl border border-wood/15 bg-white transition-shadow duration-500 ${active ? "shadow-xl" : "shadow-sm"}`}
+    >
+      <div className={`relative aspect-[4/5] overflow-hidden ${m.bg}`}>
+        <div className={`relative flex h-full w-full items-center justify-center transition-transform duration-700 ease-out ${active ? "scale-105" : ""}`}>
+          {photo ? (
+            <Image src={photo} alt={`${m.name}, ${m.instrument}`} fill sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover" />
+          ) : (
+            // Placeholder until public/musicians/musician-N.jpg exists.
+            <span className={`flex h-full w-full items-center justify-center ${m.fg}`}>
+              <InstrumentArt art={m.art} />
+            </span>
+          )}
+        </div>
+        <motion.div
+          initial={false}
+          animate={{ opacity: active ? 1 : 0 }}
+          transition={{ duration: 0.35, ease: EASE }}
+          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-4 bg-ink/35"
+          aria-hidden
+        >
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-cream text-ink shadow-lg">
+            <PlayIcon className="h-4 w-4" />
+          </span>
+          <AnimatedWaveform playing={active} className="h-6 w-2/3 text-cream" />
+        </motion.div>
+      </div>
+      <div className="p-4">
+        <p className="font-semibold">{m.name}</p>
+        <p className="text-sm text-ink/60">{m.instrument}</p>
+        <p className="mt-1 truncate text-xs text-ink/45">{m.school}</p>
+      </div>
+    </motion.div>
   );
 }

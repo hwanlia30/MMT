@@ -1,7 +1,10 @@
 "use client";
 
+import { motion } from "motion/react";
+import { useState } from "react";
 import { Violin, Waveform } from "./Art";
 import { PlayIcon } from "./HeroCards";
+import { EASE } from "./motion";
 import { Reveal } from "./Reveal";
 
 // Small examples of each part of the app (demo content).
@@ -27,29 +30,51 @@ function PortfolioExample() {
 }
 
 function SendExample() {
+  const [sent, setSent] = useState(false);
   return (
     <div className="rounded-xl border border-wood/15 bg-paper p-4 shadow-sm">
       <p className="text-sm font-semibold">my-audition-take-3.mp4</p>
       <p className="text-xs text-ink/55">To Seo-yeon Kim · 12:40</p>
       <Waveform className="mt-4 h-10 w-full text-maple" />
-      <button type="button" className="btn-press mt-4 w-full rounded-full bg-wine px-4 py-2.5 text-sm font-medium text-cream hover:bg-wine/85">
-        Send
+      <button
+        type="button"
+        onClick={() => setSent((v) => !v)}
+        aria-pressed={sent}
+        className={`btn-press mt-4 w-full rounded-full px-4 py-2.5 text-sm font-medium text-cream ${
+          sent ? "bg-forest hover:bg-forest/85" : "bg-wine hover:bg-wine/85"
+        }`}
+      >
+        {sent ? "Sent ✓" : "Send"}
       </button>
     </div>
   );
 }
 
 function KeepExample() {
+  const [choice, setChoice] = useState<"keep" | "switch" | null>(null);
+  const pick = (c: "keep" | "switch") => setChoice((cur) => (cur === c ? null : c));
+  const look = (c: "keep" | "switch", on: string, off: string) =>
+    choice === c ? `${on} ring-2 ring-rosin ring-offset-2 ring-offset-paper` : choice ? `${off} opacity-45` : off;
   return (
     <div className="rounded-xl border border-wood/15 bg-paper p-4 shadow-sm">
       <p className="font-display text-lg">Keep learning with Seo-yeon?</p>
       <p className="mt-1 text-xs text-ink/55">Her critique is ready. What next?</p>
       <div className="mt-4 grid gap-2">
-        <button type="button" className="btn-press rounded-full bg-forest px-4 py-2.5 text-sm font-medium text-cream hover:bg-forest/85">
-          Yes, keep her
+        <button
+          type="button"
+          onClick={() => pick("keep")}
+          aria-pressed={choice === "keep"}
+          className={`btn-press rounded-full px-4 py-2.5 text-sm font-medium ${look("keep", "bg-forest text-cream", "bg-forest text-cream hover:bg-forest/85")}`}
+        >
+          {choice === "keep" ? "Keeping Seo-yeon ✓" : "Yes, keep her"}
         </button>
-        <button type="button" className="btn-press rounded-full border border-ink/20 px-4 py-2.5 text-sm font-medium hover:border-ink/50">
-          Try someone else
+        <button
+          type="button"
+          onClick={() => pick("switch")}
+          aria-pressed={choice === "switch"}
+          className={`btn-press rounded-full border px-4 py-2.5 text-sm font-medium ${look("switch", "border-wine bg-wine text-cream", "border-ink/20 hover:border-ink/50")}`}
+        >
+          {choice === "switch" ? "Finding someone new ✓" : "Try someone else"}
         </button>
       </div>
     </div>
@@ -73,13 +98,20 @@ export function HowItWorks() {
         <ol className="mt-16 grid gap-10 md:grid-cols-3">
           {steps.map((s, i) => (
             <li key={s.title}>
-              <Reveal delay={i * 0.15} className="flex h-full flex-col gap-6 rounded-2xl bg-paper/60 p-5 ring-1 ring-wood/10">
+              <Reveal delay={i * 0.15} className="h-full">
+                <motion.div
+                  whileHover={{ y: -6 }}
+                  whileTap={{ y: -3 }}
+                  transition={{ duration: 0.4, ease: EASE }}
+                  className="flex h-full flex-col gap-6 rounded-2xl bg-paper/60 p-5 shadow-sm ring-1 ring-wood/10 transition-shadow duration-500 hover:shadow-lg"
+                >
                 <div>
                   <span className="font-display text-3xl font-light text-maple">0{i + 1}</span>
                   <h3 className="mt-3 text-lg font-semibold">{s.title}</h3>
                   <p className="mt-1 text-ink/60">{s.text}</p>
                 </div>
                 <div className="mt-auto">{s.example}</div>
+                </motion.div>
               </Reveal>
             </li>
           ))}

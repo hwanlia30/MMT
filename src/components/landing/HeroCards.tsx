@@ -1,9 +1,11 @@
 "use client";
 
-import { Waveform } from "./Art";
+import { useState } from "react";
+import { AnimatedWaveform } from "./AnimatedWaveform";
 
 // Example cards floating in the hero (demo content, not real data).
 export function TeacherCard() {
+  const [playing, setPlaying] = useState(false);
   return (
     <div className="w-72 rounded-2xl border border-cream/15 bg-ink/70 p-4 text-paper shadow-2xl shadow-black/40 backdrop-blur-md">
       <div className="flex items-center gap-3">
@@ -17,12 +19,14 @@ export function TeacherCard() {
       <div className="mt-4 flex items-center gap-3">
         <button
           type="button"
-          aria-label="Play sample"
+          aria-label={playing ? "Pause sample" : "Play sample"}
+          aria-pressed={playing}
+          onClick={() => setPlaying((p) => !p)}
           className="btn-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cream text-ink hover:bg-rosin"
         >
-          <PlayIcon />
+          {playing ? <PauseIcon /> : <PlayIcon />}
         </button>
-        <Waveform className="h-7 flex-1 text-rosin" />
+        <AnimatedWaveform playing={playing} className="h-7 flex-1 text-rosin" />
         <span className="font-mono text-xs text-paper/50">1:24</span>
       </div>
     </div>
@@ -42,6 +46,15 @@ export function PlayIcon({ className = "h-3.5 w-3.5" }: { className?: string }) 
   return (
     <svg viewBox="0 0 12 14" className={`${className} translate-x-px`} fill="currentColor" aria-hidden>
       <path d="M1 1.5v11a.8.8 0 0 0 1.2.7l9-5.5a.8.8 0 0 0 0-1.4l-9-5.5A.8.8 0 0 0 1 1.5Z" />
+    </svg>
+  );
+}
+
+export function PauseIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 12 14" className={className} fill="currentColor" aria-hidden>
+      <rect x="1.5" y="1" width="3.2" height="12" rx="1" />
+      <rect x="7.3" y="1" width="3.2" height="12" rx="1" />
     </svg>
   );
 }
