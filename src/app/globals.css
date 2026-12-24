@@ -3,4 +3,12 @@
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-fraunces);
+}
+
+/* Landing page palette: near-black, off-white and one muted gold. */
+@theme {
+  --color-ink: #0e0e0d;
+  --color-paper: #f6f4ef;
+  --color-gold: #b39262;
 }

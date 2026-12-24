@@ -1,18 +1,34 @@
-import Link from "next/link";
+import { Audience } from "./Audience";
+import { CritiqueDemo } from "./CritiqueDemo";
+import { Footer } from "./Footer";
+import { Header } from "./Header";
+import { Hero } from "./Hero";
+import { HowItWorks } from "./HowItWorks";
+import { MEDIA, hasPublicFile } from "./media";
+import { MusiciansPreview } from "./MusiciansPreview";
+import { Providers } from "./Providers";
+import { Stats } from "./Stats";
 
-// Signed-out landing page (replaced by the full design in the next step).
-export function LandingPage() {
+// The signed-out front page. Photos and video: see media.ts for the file names.
+// `next` is the page a signed-out visitor tried to open; signing in returns there.
+export function LandingPage({ next }: { next?: string }) {
+  const file = (url: string) => (hasPublicFile(url) ? url : null);
+  const signInHref = next ? `/login?next=${encodeURIComponent(next)}` : "/login";
+
   return (
-    <main className="mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-6 px-4 py-24 text-center">
-      <h1 className="text-4xl font-extrabold tracking-tight">Virtuoso Connect</h1>
-      <div className="flex gap-3">
-        <Link href="/signup" className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-semibold text-white">
-          Sign up
-        </Link>
-        <Link href="/login" className="rounded-md border border-zinc-300 px-4 py-2 text-sm font-semibold">
-          Sign in
-        </Link>
+    <Providers>
+      <div className="min-h-screen bg-paper text-ink">
+        <Header signInHref={signInHref} />
+        <main>
+          <Hero video={file(MEDIA.heroVideo)} poster={file(MEDIA.heroPoster)} />
+          <HowItWorks />
+          <CritiqueDemo still={file(MEDIA.critiqueStill)} />
+          <MusiciansPreview photos={[1, 2, 3, 4].map((n) => file(MEDIA.musicianPhoto(n)))} />
+          <Audience />
+          <Stats />
+        </main>
+        <Footer />
       </div>
-    </main>
+    </Providers>
   );
 }

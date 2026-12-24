@@ -39,7 +39,7 @@ const plans = [
   },
 ];
 
-export default function Home() {
+export default function Home({ searchParams }: PageProps<"/">) {
   if (!hasSupabaseEnv) {
     return (
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
@@ -49,15 +49,15 @@ export default function Home() {
   }
   return (
     <Suspense>
-      <HomeFor />
+      <HomeFor searchParams={searchParams} />
     </Suspense>
   );
 }
 
 // Signed out: the landing page. Signed in: the app header and the home screen.
-async function HomeFor() {
-  const { profile } = await getCurrentUser();
-  if (!profile) return <LandingPage />;
+async function HomeFor({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
+  const [{ profile }, { next }] = await Promise.all([getCurrentUser(), searchParams]);
+  if (!profile) return <LandingPage next={typeof next === "string" ? next : undefined} />;
   return (
     <>
       <SiteHeader />
