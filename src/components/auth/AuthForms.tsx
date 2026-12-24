@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signIn, signUp } from "@/app/(app)/login/actions";
 import { getCurrentUser } from "@/lib/supabase/server";
+import { NewPasswordFields } from "./NewPasswordFields";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -68,16 +69,7 @@ export function SignUpForm({ role }: { role: "student" | "instructor" }) {
       <input type="hidden" name="role" value={role} />
       <input name="display_name" placeholder="Name" aria-label="Name" autoComplete="name" className={input} />
       <input name="email" type="email" placeholder="Email" aria-label="Email" autoComplete="email" required className={input} />
-      <input
-        name="password"
-        type="password"
-        placeholder="Password (min. 6 characters)"
-        aria-label="Password"
-        autoComplete="new-password"
-        minLength={6}
-        required
-        className={input}
-      />
+      <NewPasswordFields />
       <button className={button}>{role === "instructor" ? "Create teacher account" : "Create student account"}</button>
       <p className="text-center text-sm text-zinc-600">
         Already have an account?{" "}

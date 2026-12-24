@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { newPasswordProblem } from "@/lib/passwords";
 import { createClient } from "@/lib/supabase/server";
 
 // Errors go back to the page the form was on: /login, or the role's sign-up page.
@@ -27,6 +28,9 @@ export async function signIn(formData: FormData) {
 
 export async function signUp(formData: FormData) {
   const role = formData.get("role") === "instructor" ? "instructor" : "student";
+  const signupPage = role === "instructor" ? "/signup/teacher" : "/signup/student";
+  const problem = newPasswordProblem(formData);
+  if (problem) loginError(signupPage, problem);
   const origin = (await headers()).get("origin") ?? "";
 
   const supabase = await createClient();
@@ -39,7 +43,7 @@ export async function signUp(formData: FormData) {
       emailRedirectTo: `${origin}/auth/confirm`,
     },
   });
-  if (error) loginError(role === "instructor" ? "/signup/teacher" : "/signup/student", error.message);
+  if (error) loginError(signupPage, error.message);
 
   // With email confirmation on (Supabase's default) there is no session yet.
   if (!data.session) redirect("/login?message=Check your email to confirm your account.");
