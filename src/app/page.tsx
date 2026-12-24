@@ -1,11 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Landing } from "@/components/Landing";
+import { LandingPage } from "@/components/landing/LandingPage";
+import { SiteHeader } from "@/components/SiteHeader";
 import { SetupNotice } from "@/components/SetupNotice";
 import { CRITIQUE_TOKENS, KEEP_LEARNING_TOKENS } from "@/lib/critiques";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { createClient, getCurrentUser } from "@/lib/supabase/server";
+import { createClient, getCurrentUser, type Profile } from "@/lib/supabase/server";
 
 const tokens = (n: number) => `${n} token${n === 1 ? "" : "s"}`;
 
@@ -38,19 +39,36 @@ const plans = [
   },
 ];
 
-export default function Home({ searchParams }: PageProps<"/">) {
-  if (!hasSupabaseEnv) return <SetupNotice />;
+export default function Home() {
+  if (!hasSupabaseEnv) {
+    return (
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+        <SetupNotice />
+      </main>
+    );
+  }
   return (
     <Suspense>
-      <HomeFor searchParams={searchParams} />
+      <HomeFor />
     </Suspense>
   );
 }
 
-// Signed out: the sign-in page. Signed in: the home screen.
-async function HomeFor({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
+// Signed out: the landing page. Signed in: the app header and the home screen.
+async function HomeFor() {
   const { profile } = await getCurrentUser();
-  if (!profile) return <Landing searchParams={searchParams} />;
+  if (!profile) return <LandingPage />;
+  return (
+    <>
+      <SiteHeader />
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+        <HomeScreen profile={profile} />
+      </main>
+    </>
+  );
+}
+
+async function HomeScreen({ profile }: { profile: Profile }) {
 
   const supabase = await createClient();
   const { data: balance } = profile.role === "student" ? await supabase.rpc("credit_balance") : { data: null };

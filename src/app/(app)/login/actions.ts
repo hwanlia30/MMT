@@ -4,8 +4,9 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
-function loginError(message: string): never {
-  redirect(`/?error=${encodeURIComponent(message)}`);
+// Errors go back to the page the form was on: /login, or the role's sign-up page.
+function loginError(page: string, message: string): never {
+  redirect(`${page}?error=${encodeURIComponent(message)}`);
 }
 
 // Only paths inside this site, so a link can't send people elsewhere.
@@ -20,7 +21,7 @@ export async function signIn(formData: FormData) {
     email: String(formData.get("email")),
     password: String(formData.get("password")),
   });
-  if (error) loginError(error.message);
+  if (error) loginError("/login", error.message);
   redirect(safeNext(formData.get("next")));
 }
 
@@ -38,10 +39,10 @@ export async function signUp(formData: FormData) {
       emailRedirectTo: `${origin}/auth/confirm`,
     },
   });
-  if (error) loginError(error.message);
+  if (error) loginError(role === "instructor" ? "/signup/teacher" : "/signup/student", error.message);
 
   // With email confirmation on (Supabase's default) there is no session yet.
-  if (!data.session) redirect("/?message=Check your email to confirm your account.");
+  if (!data.session) redirect("/login?message=Check your email to confirm your account.");
   redirect("/");
 }
 

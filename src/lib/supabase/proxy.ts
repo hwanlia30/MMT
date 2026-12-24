@@ -26,7 +26,7 @@ export async function updateSession(request: NextRequest) {
   // Must run before anything else touches the response.
   const { data } = await supabase.auth.getClaims();
 
-  // Signed out, only the front (sign-in) page and a few public pages open.
+  // Signed out, only the landing page, sign-in, sign-up and a few public pages open.
   // Everything else, including the library and musicians, needs an account.
   const path = request.nextUrl.pathname;
   if (!data?.claims && !isPublic(path)) {
@@ -42,7 +42,7 @@ export async function updateSession(request: NextRequest) {
   return response;
 }
 
-const PUBLIC_PREFIXES = ["/login", "/auth", "/privacy"];
+const PUBLIC_PREFIXES = ["/login", "/signup", "/auth", "/privacy"];
 
 function isPublic(path: string) {
   return path === "/" || PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));

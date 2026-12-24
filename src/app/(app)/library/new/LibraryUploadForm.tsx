@@ -5,7 +5,7 @@ import { VideoPlayer, type VideoPlayerHandle } from "@/components/VideoPlayer";
 import { VIDEO_TYPES, formatDuration } from "@/lib/critiques";
 import { formatRange } from "@/lib/segments";
 import { readVideoDuration, resumableUpload } from "@/lib/upload";
-import type { InstrumentOption } from "@/app/critiques/new/SubmissionForm";
+import type { InstrumentOption } from "@/app/(app)/critiques/new/SubmissionForm";
 import { PieceFields, type PieceValue } from "@/components/PieceFields";
 import { formatPieceText, type ComposerName } from "@/lib/composers";
 import { submitLibraryVideo } from "../actions";

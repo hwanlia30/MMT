@@ -6,7 +6,7 @@ import { ReportButton } from "@/components/ReportButton";
 import { VideoPlayer, type VideoPlayerHandle } from "@/components/VideoPlayer";
 import { CRITIQUE_TOKENS, KEEP_LEARNING_TOKENS, STATUS_LABELS, focusLabel, formatKst } from "@/lib/critiques";
 import { TAG_COLORS, UNTAGGED_COLOR, formatRange, isPoint, type Segment } from "@/lib/segments";
-import { withdrawRequest } from "@/app/critiques/actions";
+import { withdrawRequest } from "@/app/(app)/critiques/actions";
 import { continueWithTeacher, declineTeacher, rateCritique } from "./actions";
 
 export type ReviewCritique = {
