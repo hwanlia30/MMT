@@ -42,7 +42,7 @@ export async function updateSession(request: NextRequest) {
   return response;
 }
 
-const PUBLIC_PREFIXES = ["/login", "/signup", "/auth", "/privacy"];
+const PUBLIC_PREFIXES = ["/login", "/signup", "/forgot-password", "/reset-password", "/auth", "/privacy"];
 
 function isPublic(path: string) {
   return path === "/" || PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));

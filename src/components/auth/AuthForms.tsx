@@ -8,7 +8,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 const input =
   "w-full rounded-md border border-zinc-300 bg-white px-3 py-2.5 text-sm focus:border-zinc-900 focus:outline-none";
-const button = "w-full rounded-md bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-700";
+const button = "btn-press w-full rounded-md bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-zinc-700";
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 // Signed-in people have nothing to do on the sign-in and sign-up pages.
@@ -51,11 +51,16 @@ export function SignInForm({ nextField }: { nextField: React.ReactNode }) {
         required
         className={input}
       />
+      <p className="text-right text-sm">
+        <Link href="/forgot-password" className="text-zinc-600 underline hover:text-zinc-900">
+          Forgot your password?
+        </Link>
+      </p>
       <button className={button}>Sign in</button>
       <p className="text-center text-sm text-zinc-600">
         New here?{" "}
         <Link href="/signup" className="font-medium text-zinc-900 underline">
-          Create a free account
+          Create an account
         </Link>
       </p>
     </form>
