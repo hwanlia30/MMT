@@ -14,17 +14,17 @@ const STATS = [
 
 export function Stats() {
   return (
-    <section className="border-y border-ink/10">
+    <section className="bg-wood text-cream">
       <dl className="mx-auto grid max-w-6xl gap-12 px-5 py-24 sm:grid-cols-3 sm:px-8">
         {STATS.map((s) => (
           <div key={s.label}>
             <dt className="sr-only">{s.label}</dt>
             <dd>
-              <span className="font-display text-6xl font-light tracking-tight sm:text-7xl">
+              <span className="font-display text-6xl font-light tracking-tight text-cream sm:text-7xl">
                 <CountUp to={s.value} />
               </span>
               <span className="mt-3 block font-semibold">{s.label}</span>
-              <span className="mt-1 block text-sm text-ink/55">{s.note}</span>
+              <span className="mt-1 block text-sm text-cream/65">{s.note}</span>
             </dd>
           </div>
         ))}

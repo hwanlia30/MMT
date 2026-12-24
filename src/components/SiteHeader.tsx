@@ -9,7 +9,7 @@ const link = "text-zinc-600 hover:text-zinc-900";
 
 export function SiteHeader() {
   return (
-    <header className="border-b border-zinc-200 bg-white">
+    <header className="border-b border-zinc-200 bg-paper">
       <nav className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 text-sm">
         <Link href="/" className="flex items-center gap-2 font-extrabold tracking-tight">
           <Image src="/logo.svg" alt="" width={28} height={28} unoptimized />

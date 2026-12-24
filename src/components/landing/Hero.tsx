@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
+import { Staff, Violin } from "./Art";
+import { CommentCard, TeacherCard } from "./HeroCards";
 import { EASE } from "./motion";
 import { useReduceMotion } from "./useReduceMotion";
 
-// Full-screen hero. The background is public/hero.mp4 (silent, looping) when
-// it exists; otherwise, or when the visitor prefers reduced motion, a dark gradient.
+// Hero: wine-to-black gradient, faint staff lines, a large violin drawing and
+// two example cards. public/hero.mp4, if present, plays faintly underneath.
 export function Hero({ video, poster }: { video: string | null; poster: string | null }) {
   const reduce = useReduceMotion();
   const enter = (delay: number) => ({
@@ -16,48 +18,49 @@ export function Hero({ video, poster }: { video: string | null; poster: string |
   });
 
   return (
-    <section className="relative flex min-h-[100svh] items-end overflow-hidden bg-ink text-paper">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_20%,#2a2620_0%,#0e0e0d_60%)]" />
+    <section className="relative overflow-hidden bg-ink text-paper">
       {video && !reduce && (
-        <video
-          className="absolute inset-0 h-full w-full object-cover opacity-60"
-          src={video}
-          poster={poster ?? undefined}
-          autoPlay
-          muted
-          loop
-          playsInline
-          aria-hidden
-        />
+        <video className="absolute inset-0 h-full w-full object-cover opacity-30" src={video} poster={poster ?? undefined} autoPlay muted loop playsInline aria-hidden />
       )}
-      {video && reduce && poster && (
-        // eslint-disable-next-line @next/next/no-img-element -- optional local still
-        <img src={poster} alt="" className="absolute inset-0 h-full w-full object-cover opacity-60" />
-      )}
-      {/* Keeps the headline readable over any video. */}
-      <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/40 to-ink/30" />
+      <div className="absolute inset-0 bg-[linear-gradient(160deg,rgba(107,31,43,0.92)_0%,rgba(58,20,26,0.9)_45%,rgba(14,14,13,0.97)_100%)]" />
+      {/* Faint staff lines across the background */}
+      <div className="pointer-events-none absolute inset-x-0 top-[22%] space-y-24 text-cream/[0.07]">
+        {[0, 1, 2].map((i) => (
+          <Staff key={i} length={2400} className="h-24 w-[2400px] max-w-none" />
+        ))}
+      </div>
 
-      <div className="relative mx-auto w-full max-w-6xl px-5 pb-20 pt-40 sm:px-8 sm:pb-28">
-        <motion.p {...enter(0)} className="mb-6 text-xs font-medium uppercase tracking-[0.25em] text-gold">
-          Critique from working musicians
-        </motion.p>
-        <motion.h1
-          {...enter(0.1)}
-          className="max-w-4xl font-display text-5xl font-light leading-[1.05] tracking-tight sm:text-7xl"
-        >
-          Find your teacher by watching them play.
-        </motion.h1>
-        <motion.p {...enter(0.2)} className="mt-6 max-w-xl text-lg text-paper/70">
-          Hear them perform. Send one recording. Keep the teacher who fits.
-        </motion.p>
-        <motion.div {...enter(0.3)} className="mt-10">
-          <Link
-            href="/signup"
-            className="inline-flex items-center gap-2 rounded-full bg-paper px-7 py-3.5 text-sm font-medium text-ink transition-colors hover:bg-gold hover:text-ink"
-          >
-            Get started
-            <span aria-hidden>→</span>
-          </Link>
+      <div className="relative mx-auto grid min-h-[100svh] max-w-6xl items-center gap-12 px-5 pb-20 pt-32 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:pb-24">
+        <div>
+          <motion.p {...enter(0)} className="mb-6 text-xs font-medium uppercase tracking-[0.25em] text-rosin">
+            Critique from working musicians
+          </motion.p>
+          <motion.h1 {...enter(0.1)} className="max-w-3xl font-display text-5xl font-light leading-[1.05] tracking-tight sm:text-7xl">
+            Find your teacher by watching them play.
+          </motion.h1>
+          <motion.p {...enter(0.2)} className="mt-6 max-w-xl text-lg text-cream/75">
+            Hear them perform. Send one recording. Keep the teacher who fits.
+          </motion.p>
+          <motion.div {...enter(0.3)} className="mt-10">
+            <Link
+              href="/signup"
+              className="btn-press inline-flex items-center gap-2 rounded-full bg-cream px-7 py-3.5 text-sm font-medium text-ink hover:bg-rosin"
+            >
+              Get started
+              <span aria-hidden>→</span>
+            </Link>
+          </motion.div>
+        </div>
+
+        {/* Violin with the two example cards around it */}
+        <motion.div {...enter(0.25)} className="relative mx-auto h-[420px] w-full max-w-md sm:h-[520px]">
+          <Violin className="absolute left-1/2 top-0 h-full -translate-x-1/2 rotate-[14deg] text-rosin/70" strokeWidth={1.6} />
+          <div className="absolute left-0 top-[12%] sm:-left-6">
+            <TeacherCard />
+          </div>
+          <div className="absolute bottom-[8%] right-0 sm:-right-4">
+            <CommentCard />
+          </div>
         </motion.div>
       </div>
     </section>
