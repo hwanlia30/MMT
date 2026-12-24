@@ -107,7 +107,7 @@ async function StudioLoader({ params }: Pick<PageProps<"/critiques/[id]/studio">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <Link href="/critiques" className="text-sm text-zinc-600 hover:underline">
-            ← Critique queue
+            ← Requests
           </Link>
           <h1 className="text-xl font-semibold tracking-tight">
             {studentLabel(request)} · {instructorPieceLabel(request)}

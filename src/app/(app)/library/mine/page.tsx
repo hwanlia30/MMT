@@ -11,7 +11,7 @@ import { setHidden } from "../actions";
 export default function MyLibraryPage({ searchParams }: PageProps<"/library/mine">) {
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">My library uploads</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">My videos</h1>
       {hasSupabaseEnv ? (
         <Suspense fallback={<p className="text-sm text-zinc-600">Loading…</p>}>
           <Mine searchParams={searchParams} />

@@ -136,7 +136,7 @@ async function InstructorQueue({ delivered }: { delivered: boolean }) {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Critique queue</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Requests</h1>
       {delivered && (
         <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">
           Critique delivered. Thank you! The student can now see it.

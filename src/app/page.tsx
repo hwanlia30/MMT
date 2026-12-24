@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { SiteHeader } from "@/components/SiteHeader";
+import { TeacherDashboard } from "@/components/teacher/TeacherDashboard";
 import { SetupNotice } from "@/components/SetupNotice";
 import { CRITIQUE_TOKENS, KEEP_LEARNING_TOKENS } from "@/lib/critiques";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
@@ -62,7 +63,7 @@ async function HomeFor({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
     <>
       <SiteHeader />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
-        <HomeScreen profile={profile} />
+        {profile.role === "instructor" ? <TeacherDashboard profile={profile} /> : <HomeScreen profile={profile} />}
       </main>
     </>
   );

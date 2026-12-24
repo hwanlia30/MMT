@@ -4,6 +4,7 @@ import { ReportButton } from "@/components/ReportButton";
 import { SetupNotice } from "@/components/SetupNotice";
 import { CRITIQUE_TOKENS, KEEP_LEARNING_TOKENS, formatDuration } from "@/lib/critiques";
 import { LIBRARY_SELECT, libraryPieceLabel, type LibraryVideo } from "@/lib/library";
+import { busyUntil, formatDay, formatRange, todayKst, upcoming, type BusyRange } from "@/lib/busy";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { loadTeachers, ratingText } from "@/lib/teachers";
@@ -26,7 +27,8 @@ async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) 
   const { id } = await params;
   const { profile } = await getCurrentUser();
   const supabase = await createClient();
-  const [{ teachers }, { data: videos }] = await Promise.all([
+  const today = todayKst(); // after createClient, which marks request-time work
+  const [{ teachers }, { data: videos }, { data: busyRows }] = await Promise.all([
     loadTeachers(supabase, id),
     supabase
       .from("library_videos")
@@ -35,8 +37,16 @@ async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) 
       .eq("status", "published")
       .order("created_at", { ascending: false })
       .returns<LibraryVideo[]>(),
+    supabase
+      .from("instructor_busy_dates")
+      .select("id, starts_on, ends_on, note")
+      .eq("instructor_id", id)
+      .gte("ends_on", today)
+      .returns<BusyRange[]>(),
   ]);
   const t = teachers[0];
+  const busy = upcoming(busyRows ?? [], today);
+  const until = busyUntil(busy, today);
   if (!t) {
     return (
       <p className="text-sm text-zinc-600">
@@ -61,7 +71,12 @@ async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) 
           {name.slice(0, 1).toUpperCase()}
         </span>
         <div className="flex-1 space-y-1">
-          <h1 className="text-3xl font-extrabold tracking-tight">{name}</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-3xl font-extrabold tracking-tight">{name}</h1>
+            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${until ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>
+              {until ? `Busy until ${formatDay(until)}` : "Taking critiques now"}
+            </span>
+          </div>
           <p className="text-sm text-zinc-600">
             {t.instrumentNames.join(", ") || "Instruments not set yet"} · {ratingText(t.rating)} ·{" "}
             {(videos ?? []).length} performance{(videos ?? []).length === 1 ? "" : "s"}
@@ -81,6 +96,21 @@ async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) 
           </div>
         )}
       </div>
+
+      {busy.length > 0 && (
+        <section className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-5">
+          <h2 className="text-lg font-bold">Upcoming busy dates</h2>
+          <p className="text-xs text-zinc-500">{name} can&apos;t take new critiques on these days.</p>
+          <ul className="space-y-1 text-sm text-zinc-800">
+            {busy.map((r) => (
+              <li key={r.id}>
+                {formatRange(r)}
+                {r.note && <span className="text-zinc-600"> · {r.note}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold">Performances</h2>

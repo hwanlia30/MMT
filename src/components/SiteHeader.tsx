@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { signOut } from "@/app/(app)/login/actions";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { getCurrentUser } from "@/lib/supabase/server";
+import { NavLink } from "./NavLink";
 
 const link = "text-zinc-600 hover:text-zinc-900";
 
@@ -24,30 +25,40 @@ export function SiteHeader() {
   );
 }
 
-// Tabs and account links appear once signed in; signed out, the front page
-// is the sign-in page.
+// Tabs depend on the role saved at sign-up. Teachers get their own area;
+// students and admins keep the library and musicians.
+const TABS = {
+  instructor: [
+    { href: "/", label: "Dashboard", exact: true },
+    { href: "/critiques", label: "Requests" },
+    { href: "/teach/availability", label: "Busy dates" },
+    { href: "/library/mine", label: "My videos" },
+    { href: "/account", label: "Profile" },
+  ],
+  student: [
+    { href: "/library", label: "Library" },
+    { href: "/teachers", label: "Musicians" },
+    { href: "/critiques", label: "My critiques" },
+  ],
+  admin: [
+    { href: "/library", label: "Library" },
+    { href: "/teachers", label: "Musicians" },
+    { href: "/admin", label: "Admin" },
+  ],
+};
+
 async function UserMenu() {
   const { email, profile } = hasSupabaseEnv ? await getCurrentUser() : { email: null, profile: null };
   if (!profile) return null;
 
   return (
     <>
-      <Link href="/library" className={link}>
-        Library
-      </Link>
-      <Link href="/teachers" className={link}>
-        Musicians
-      </Link>
+      {TABS[profile.role].map((t) => (
+        <NavLink key={t.href} href={t.href} exact={"exact" in t && t.exact}>
+          {t.label}
+        </NavLink>
+      ))}
       <div className="ml-auto flex items-center gap-3">
-        {profile.role === "admin" ? (
-          <Link href="/admin" className={link}>
-            Admin
-          </Link>
-        ) : (
-          <Link href="/critiques" className={link}>
-            {profile.role === "instructor" ? "Critique queue" : "My critiques"}
-          </Link>
-        )}
         <Link href="/account" className={link}>
           {profile.display_name || email}
           <span className="ml-2 rounded bg-zinc-100 px-2 py-0.5 text-xs">

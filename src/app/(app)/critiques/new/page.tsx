@@ -28,9 +28,8 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 async function NewCritique({ searchParams }: Pick<PageProps<"/critiques/new">, "searchParams">) {
   const { profile } = await getCurrentUser();
   if (!profile) redirect("/login");
-  if (profile.role !== "student") {
-    return <p className="text-sm text-zinc-600">Only student accounts can request critiques.</p>;
-  }
+  // Teachers have their own area; buying critiques is a student screen.
+  if (profile.role !== "student") redirect("/");
   const params = await searchParams;
 
   const supabase = await createClient();

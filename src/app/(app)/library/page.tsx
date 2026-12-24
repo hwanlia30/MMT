@@ -64,7 +64,7 @@ async function Library({ searchParams }: Pick<PageProps<"/library">, "searchPara
             Add a performance
           </Link>
           <Link href="/library/mine" className="rounded-md border border-zinc-300 px-4 py-2 font-medium hover:bg-white">
-            My uploads
+            My videos
           </Link>
         </div>
       )}
