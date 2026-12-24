@@ -1,10 +1,14 @@
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { supabaseKey, supabaseUrl } from "./env";
 
 // Supabase client for Server Components, Server Functions and Route Handlers.
 export async function createClient() {
   const cookieStore = await cookies();
+  // Supabase's auth client reads the clock (Date.now) to check session expiry.
+  // With Cache Components, that read must be marked as request-time work.
+  await io();
 
   return createServerClient(supabaseUrl, supabaseKey, {
     cookies: {
