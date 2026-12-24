@@ -55,7 +55,7 @@ export function Hero({ video, poster }: { video: string | null; poster: string |
             href="/signup"
             className="inline-flex items-center gap-2 rounded-full bg-paper px-7 py-3.5 text-sm font-medium text-ink transition-colors hover:bg-gold hover:text-ink"
           >
-            Sign up free
+            Get started
             <span aria-hidden>→</span>
           </Link>
         </motion.div>

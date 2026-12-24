@@ -12,3 +12,28 @@
   --color-paper: #f6f4ef;
   --color-gold: #b39262;
 }
+
+/* Instrument colours (used across the landing page). */
+@theme {
+  --color-wine: #6b1f2b;
+  --color-wood: #8a5232;
+  --color-maple: #c4844e;
+  --color-cream: #efe3cf;
+  --color-rosin: #c39a5b;
+  --color-forest: #2f4a3f;
+}
+
+/* Buttons: a soft colour change and a slight press-down when clicked. */
+.btn-press {
+  transition-property: color, background-color, border-color, transform;
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.btn-press:active {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-press:active {
+    transform: none;
+  }
+}
