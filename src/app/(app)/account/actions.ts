@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { PRICE_TIERS, priceProblem } from "@/lib/pricing";
 import { createClient } from "@/lib/supabase/server";
 
 // Users edit only these columns of their own profile (the database grants no others).
@@ -20,4 +22,23 @@ export async function updateProfile(formData: FormData) {
   const { error } = await supabase.from("profiles").update(patch).eq("id", userId);
   if (error) throw new Error(error.message);
   revalidatePath("/account");
+}
+
+// A teacher's three prices (the database checks the ranges again).
+export async function savePrices(formData: FormData) {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims.sub;
+  if (!userId) redirect("/login");
+  const row: Record<string, number | string> = { instructor_id: userId, updated_at: new Date().toISOString() };
+  for (const t of PRICE_TIERS) {
+    const won = Number(formData.get(t.field));
+    const problem = priceProblem(won, t.minutes);
+    if (problem) redirect(`/account?error=${encodeURIComponent(`Up to ${t.minutes} minutes: ${problem}`)}`);
+    row[t.field] = won;
+  }
+  const { error } = await supabase.from("teacher_prices").upsert(row, { onConflict: "instructor_id" });
+  if (error) redirect(`/account?error=${encodeURIComponent("Could not save your prices. Only teachers can set prices.")}`);
+  revalidatePath("/account");
+  redirect(`/account?message=${encodeURIComponent("Prices saved.")}`);
 }

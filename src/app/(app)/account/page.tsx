@@ -5,17 +5,21 @@ import { SetupNotice } from "@/components/SetupNotice";
 import { MUSICIAN_TYPES, formatKst } from "@/lib/critiques";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
-import { updateProfile } from "./actions";
+import { StatusMessages } from "@/components/auth/AuthForms";
+import { PriceEditor } from "@/components/pricing/PriceEditor";
+import type { TeacherPrices } from "@/lib/pricing";
+import { savePrices, updateProfile } from "./actions";
 
 const field = "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm";
 const label = "block space-y-1 text-sm font-medium";
 
-export default function AccountPage() {
+export default function AccountPage({ searchParams }: PageProps<"/account">) {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">My account</h1>
       {hasSupabaseEnv ? (
         <Suspense fallback={<p className="text-sm text-zinc-600">Loading…</p>}>
+          <StatusMessages searchParams={searchParams} />
           <Account />
         </Suspense>
       ) : (
@@ -40,7 +44,7 @@ async function Account() {
   const { profile, email } = await getCurrentUser();
   if (!profile) redirect("/login");
   const supabase = await createClient();
-  const [{ data: me }, { data: instruments }, { data: matches }] = await Promise.all([
+  const [{ data: me }, { data: instruments }, { data: matches }, { data: prices }] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, role, display_name, instrument_ids, background, sample_critique, musician_type, suspended")
@@ -48,6 +52,7 @@ async function Account() {
       .single<Me>(),
     supabase.from("instruments").select("id, name").order("id"),
     supabase.rpc("list_matches"),
+    supabase.from("teacher_prices").select("price_5, price_10, price_15").eq("instructor_id", profile.id).maybeSingle<TeacherPrices>(),
   ]);
   if (!me) return null;
   const teachers = (matches ?? []) as { id: number; created_at: string; instructor_name: string | null; instructor_email: string }[];
@@ -129,6 +134,8 @@ async function Account() {
           </Link>
         )}
       </form>
+
+      {me.role === "instructor" && <PriceEditor prices={prices ?? null} action={savePrices} />}
 
       {me.role === "student" && (
         <section className="space-y-2">

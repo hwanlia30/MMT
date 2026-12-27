@@ -13,6 +13,7 @@ import {
   isOverdue,
 } from "@/lib/critiques";
 import { instructorPieceLabel, pieceLabel, studentLabel, type InstructorRequest } from "@/lib/requests";
+import { formatWon, teacherEarns } from "@/lib/pricing";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 
@@ -124,10 +125,17 @@ async function StudentSubmissions() {
 
 async function InstructorQueue({ delivered }: { delivered: boolean }) {
   const supabase = await createClient();
-  const [{ data, error }, { data: matches }] = await Promise.all([
+  const [{ data, error }, { data: matches }, { data: priced }] = await Promise.all([
     supabase.rpc("instructor_requests"),
     supabase.rpc("list_matches"),
+    // What each request was sold for (teachers can read their own requests).
+    supabase.from("critique_requests").select("id, price_won, length_minutes"),
   ]);
+  const priceOf = new Map((priced ?? []).map((r) => [r.id as string, r.price_won as number | null]));
+  const earns = (id: string) => {
+    const won = priceOf.get(id);
+    return won ? `You earn ${formatWon(teacherEarns(won))}` : null;
+  };
   if (error) return <p className="text-sm text-red-700">Could not load your queue: {error.message}</p>;
   const requests = (data ?? []) as InstructorRequest[];
   const open = requests.filter((r) => ACTIVE.includes(r.status));
@@ -168,6 +176,7 @@ async function InstructorQueue({ delivered }: { delivered: boolean }) {
               <div className="flex items-center justify-between gap-2 pt-1">
                 <span className="text-xs text-zinc-500">
                   {STATUS_LABELS[r.status]} · due {r.due_at && formatKst(r.due_at)}
+                  {earns(r.request_id) && <span className="ml-2 font-semibold text-emerald-800">{earns(r.request_id)}</span>}
                 </span>
                 <Link
                   href={`/critiques/${r.request_id}/studio`}
@@ -188,6 +197,7 @@ async function InstructorQueue({ delivered }: { delivered: boolean }) {
               <li key={r.request_id} className="flex items-center justify-between gap-2 p-4 text-sm">
                 <span>
                   {studentLabel(r)} · {instructorPieceLabel(r)}
+                  {earns(r.request_id) && <span className="ml-2 text-xs font-semibold text-emerald-800">{earns(r.request_id)}</span>}
                 </span>
                 <Link href={`/critiques/${r.request_id}/studio`} className="text-zinc-600 underline">
                   View

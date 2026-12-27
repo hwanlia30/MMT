@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { busyUntil, formatDay, todayKst, type BusyRange } from "@/lib/busy";
 import { dueIn, formatKst, isOverdue } from "@/lib/critiques";
+import { feePercent, formatWon, teacherEarns } from "@/lib/pricing";
 import { instructorPieceLabel, studentLabel, type InstructorRequest } from "@/lib/requests";
 import { createClient, type Profile } from "@/lib/supabase/server";
 
@@ -17,10 +18,23 @@ const CARDS = [
 export async function TeacherDashboard({ profile }: { profile: Profile }) {
   const supabase = await createClient();
   const today = todayKst(); // after createClient, which marks request-time work
-  const [{ data, error }, { data: busy }] = await Promise.all([
+  // This month, in Korean time.
+  const monthStart = `${today.slice(0, 7)}-01T00:00:00+09:00`;
+  const [{ data, error }, { data: busy }, { data: delivered }] = await Promise.all([
     supabase.rpc("instructor_requests"),
     supabase.from("instructor_busy_dates").select("id, starts_on, ends_on, note").eq("instructor_id", profile.id).gte("ends_on", today).returns<BusyRange[]>(),
+    supabase
+      .from("critique_requests")
+      .select("price_won, critiques!inner(delivered_at)")
+      .eq("instructor_id", profile.id)
+      .gte("critiques.delivered_at", monthStart)
+      .returns<{ price_won: number | null }[]>(),
   ]);
+  const month = (delivered ?? []).reduce(
+    (m, r) => ({ count: m.count + 1, paid: m.paid + (r.price_won ?? 0), earned: m.earned + (r.price_won ? teacherEarns(r.price_won) : 0) }),
+    { count: 0, paid: 0, earned: 0 },
+  );
+  const monthName = new Date(monthStart).toLocaleDateString("en-US", { timeZone: "Asia/Seoul", month: "long" });
   const waiting = ((data ?? []) as InstructorRequest[])
     .filter((r) => WAITING.includes(r.status))
     .sort((a, b) => (a.due_at ?? "9999").localeCompare(b.due_at ?? "9999"));
@@ -46,6 +60,25 @@ export async function TeacherDashboard({ profile }: { profile: Profile }) {
           {until ? `Busy until ${formatDay(until)}` : "Taking critiques now"}
         </Link>
       </div>
+
+      <section className="space-y-3">
+        <h2 className="font-semibold">Earnings in {monthName}</h2>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          {[
+            ["Critiques delivered", String(month.count)],
+            ["Students paid", formatWon(month.paid)],
+            ["You earned", formatWon(month.earned)],
+          ].map(([k, v]) => (
+            <div key={k} className="rounded-xl border border-zinc-200 bg-white p-4">
+              <dt className="text-sm text-zinc-600">{k}</dt>
+              <dd className={`text-2xl font-bold ${k === "You earned" ? "text-emerald-800" : ""}`}>{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-xs text-zinc-500">
+          You earn {100 - feePercent}% of what students pay; VirtuosoConnect keeps {feePercent}%. During the pilot no real payments are made.
+        </p>
+      </section>
 
       {waiting.length > 0 && (
         <section className="space-y-3">
