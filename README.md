@@ -93,11 +93,31 @@ Everything else happens on the **Admin** page (`/admin`):
 - **Reports:** record an outcome. *Content removed* on a library video hides it;
   *Account suspended* suspends the reported person.
 - **Matches:** every "continue with this teacher", with both people's emails.
-- **Admin log:** credit grants, role changes, assignments, library reviews and reports.
+- **Verification:** approve (after checking identity; only the date is kept) or reject
+  (with a reason) teachers' requests, remove badges, and edit the list of well-known
+  orchestras. Proof documents are deleted once you decide.
+- **Admin log:** credit grants, role changes, assignments, library reviews, reports and
+  verification decisions.
 
 **Limiting access to invited people:** in Supabase, *Authentication → Sign In / Providers*,
 turn off "Allow new users to sign up", then invite each tester from
 *Authentication → Users → Invite user*.
+
+### Optional settings (`.env.local`)
+
+Everything works without these; each one turns a feature on.
+
+| Key | What it does | Where to get it |
+| --- | --- | --- |
+| `SUPABASE_SECRET_KEY` | Server-only. Stores each machine translation once, looks up email addresses for notifications, and runs the scheduled jobs. Never put it in a `NEXT_PUBLIC_` variable. | Local: `npx supabase status` → *Secret*. Hosted: *Project Settings → API Keys → Secret keys*. |
+| `DEEPL_API_KEY` | Translates critique comments, summaries and teacher profiles into the reader's language (Korean or English), with a "Show original" button. | Sign up for **DeepL API Free** at <https://www.deepl.com/pro-api>, then *Account → API Keys*. Free keys end in `:fx`. |
+| `CRON_SECRET` | Protects `/api/cron`, the hourly jobs: missed-deadline refunds, due-soon emails and badge reminders. | Any long random text. Locally run `npm run cron`, or press *Run scheduled jobs now* on the admin page. When hosted, call `/api/cron` hourly with `Authorization: Bearer <CRON_SECRET>` (Vercel Cron sends this itself). |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | Where emails are sent from when hosted. | The same SMTP provider you set up for Supabase Auth. Locally nothing is needed: emails land in <http://127.0.0.1:54324>. |
+| `SITE_URL` | The address used in email links. | Your domain, e.g. `https://virtuosoconnect.kr`. |
+| `EXCHANGE_RATES_URL` | Where daily exchange rates come from (for "≈ $21 (charged as ₩29,000)"). | Optional: the default, open.er-api.com, needs no key. |
+
+Interface text lives in `src/lib/i18n/ko.ts` (English → Korean). `npm run i18n:check`
+lists any `t("…")` string that has no Korean yet.
 
 ### Video upload size limit
 
