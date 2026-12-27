@@ -3,6 +3,7 @@ import { WON_PER_TOKEN, formatWon } from "@/lib/pricing";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SetupNotice } from "@/components/SetupNotice";
+import { StatusMessages } from "@/components/auth/AuthForms";
 import {
   KIND_LABELS,
   MUSICIAN_TYPES,
@@ -26,6 +27,7 @@ import {
   setRole,
   setSuspended,
 } from "./actions";
+import { Verifications } from "./Verifications";
 
 type UserRow = {
   id: string;
@@ -65,12 +67,13 @@ const OUTCOMES = [
   ["account_suspended", "Account suspended"],
 ] as const;
 
-export default function AdminPage() {
+export default function AdminPage({ searchParams }: PageProps<"/admin">) {
   return (
     <div className="space-y-8">
       <h1 className="text-2xl font-semibold tracking-tight">Pilot console</h1>
       {hasSupabaseEnv ? (
         <Suspense fallback={<p className="text-sm text-zinc-600">Loading…</p>}>
+          <StatusMessages searchParams={searchParams} />
           <Console />
         </Suspense>
       ) : (
@@ -126,6 +129,8 @@ async function Console() {
         {[
           ["#requests", `Requests (${queue.length})`],
           ["#library", `Library review (${(pending.data ?? []).length})`],
+          ["#verification", "Verification"],
+          ["#orchestras", "Orchestras"],
           ["#reports", `Reports (${openReports.length} open)`],
           ["#people", `People (${people.length})`],
           ["#matches", "Matches"],
@@ -216,6 +221,8 @@ async function Console() {
           ))}
         </ul>
       </section>
+
+      <Verifications nameOf={nameOf} />
 
       <section id="reports" className="space-y-3">
         <h2 className="text-lg font-semibold">Open reports ({openReports.length})</h2>

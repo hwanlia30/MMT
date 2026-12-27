@@ -8,6 +8,8 @@ import { PriceList } from "@/components/pricing/PriceList";
 import { getFx } from "@/lib/currency-server";
 import { translateTexts } from "@/lib/machine-translate";
 import { TeacherFacts } from "@/components/teacher/TeacherFacts";
+import { VerifiedBadge } from "@/components/teacher/VerifiedBadge";
+import { ruleMet } from "@/lib/verification";
 import type { TeacherStats } from "@/lib/profile";
 import { formatDuration } from "@/lib/critiques";
 import { KEEP_LEARNING_CRITIQUES } from "@/lib/pricing";
@@ -92,6 +94,7 @@ async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) 
         <div className="flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-3xl font-extrabold tracking-tight">{name}</h1>
+            <VerifiedBadge badge={tc.badge} size="md" />
             <span className={`rounded-full px-3 py-1 text-xs font-semibold ${until ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>
               {until ? t("Busy until {day}", { day: formatDay(until, t.locale) }) : t("Taking critiques now")}
             </span>
@@ -100,6 +103,13 @@ async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) 
             {tc.instrumentNames.map((n) => t(n)).join(", ") || t("Instruments not set yet")} · {ratingText(tc.rating, t)} ·{" "}
             {t((videos ?? []).length === 1 ? "{n} performance" : "{n} performances", { n: (videos ?? []).length })}
           </p>
+          {tc.badge && (
+            <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-medium text-sky-900">
+              <span>✓ {ruleMet(tc.badge.rule, t)}</span>
+              <span>✓ {t("Identity checked")}</span>
+              {tc.badge.child_safety_checked && <span>✓ {t("Child-safety checked")}</span>}
+            </p>
+          )}
         </div>
         {profile?.role === "student" && tc.prices && (
           <div className="space-y-1 text-center">

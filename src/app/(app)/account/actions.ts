@@ -87,3 +87,32 @@ export async function removePerformanceLink(formData: FormData) {
   revalidatePath("/account");
   redirect("/account?message=Link%20removed.#links");
 }
+
+// A teacher asks to be verified. The database checks the rule, the proof, the
+// requirements (a performance video and a sample critique) and that only
+// teachers can ask; admins decide on the admin page.
+export async function requestVerification(formData: FormData) {
+  const back = (kind: string, text: string): never => redirect(`/account?${kind}=${encodeURIComponent(text)}#verification`);
+  const rule = String(formData.get("rule") ?? "");
+  const get = (k: string) => String(formData.get(k) ?? "").trim();
+  const orchestra = get("orchestra");
+  const proof =
+    rule === "degree"
+      ? { school: get("school"), degree: get("degree"), year: get("year") }
+      : {
+          orchestra_id: orchestra && orchestra !== "other" ? orchestra : "",
+          orchestra_other: orchestra === "other" ? get("orchestra_other") : "",
+          date: get("date"),
+          position: get("position"),
+          link: get("link"),
+        };
+  const document = get("document_path") || null;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("request_verification", { p_rule: rule, p_proof: proof, p_document_path: document });
+  if (error) {
+    // The database's messages are written for people; anything else is generic.
+    back("error", error.code === "P0001" ? error.message : "Could not send your request. Please try again.");
+  }
+  revalidatePath("/account");
+  back("message", "Request sent. We'll check it and show the result here.");
+}

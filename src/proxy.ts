@@ -6,6 +6,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Skip static files, images and videos (the landing page shows them signed out).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mp4|webm)$).*)"],
+  // Skip static files, images and videos (the landing page shows them signed
+  // out), and the scheduled-jobs endpoint, which checks its own secret.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/cron$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mp4|webm)$).*)"],
 };

@@ -1,3 +1,4 @@
+import { loadBadges } from "@/lib/verification";
 import Link from "next/link";
 import { getT } from "@/lib/i18n/server";
 import { redirect } from "next/navigation";
@@ -38,7 +39,7 @@ async function NewCritique({ searchParams }: Pick<PageProps<"/critiques/new">, "
   const params = await searchParams;
 
   const supabase = await createClient();
-  const [balance, instruments, composers, instructors, ratings, prices, consents, fx] = await Promise.all([
+  const [balance, instruments, composers, instructors, ratings, prices, consents, fx, badges] = await Promise.all([
     supabase.rpc("credit_balance"),
     supabase.from("instruments").select("id, name").order("id"),
     loadComposerNames(supabase),
@@ -56,6 +57,7 @@ async function NewCritique({ searchParams }: Pick<PageProps<"/critiques/new">, "
       .eq("user_id", profile.id)
       .eq("version", PRIVACY_VERSION),
     getFx(),
+    loadBadges(supabase),
   ]);
 
   const credits = balance.data ?? 0;
@@ -93,13 +95,17 @@ async function NewCritique({ searchParams }: Pick<PageProps<"/critiques/new">, "
       instruments={(instruments.data ?? []).map((i) => ({ ...i, name: t(i.name) }))}
       fx={fx}
       composers={composers}
-      instructors={(instructors.data ?? []).map((i) => ({
-        id: i.id,
-        name: i.display_name || t("Teacher"),
-        instrumentIds: i.instrument_ids ?? [],
-        rating: ratingOf.get(i.id) ?? null,
-        prices: priceOf.get(i.id) ?? null,
-      }))}
+      instructors={(instructors.data ?? [])
+        .map((i) => ({
+          id: i.id,
+          name: i.display_name || t("Teacher"),
+          instrumentIds: i.instrument_ids ?? [],
+          rating: ratingOf.get(i.id) ?? null,
+          prices: priceOf.get(i.id) ?? null,
+          verifiedYear: badges.get(i.id)?.verified_year ?? null,
+        }))
+        // verified teachers first
+        .sort((a, b) => Number(Boolean(b.verifiedYear)) - Number(Boolean(a.verifiedYear)))}
       balance={credits}
       hasConsent={(consents.count ?? 0) > 0}
       initial={{

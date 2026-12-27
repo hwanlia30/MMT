@@ -10,6 +10,8 @@ import { LIBRARY_SELECT, LIBRARY_STATUS_LABELS, libraryPieceLabel, splitPieceLab
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { LibraryPlayer } from "./LibraryPlayer";
+import { VerifiedBadge } from "@/components/teacher/VerifiedBadge";
+import { loadBadges } from "@/lib/verification";
 
 export default async function LibraryVideoPage({ params }: PageProps<"/library/[id]">) {
   const t = await getT();
@@ -48,7 +50,11 @@ async function Video({ params }: Pick<PageProps<"/library/[id]">, "params">) {
     );
   }
   // Only signed-in people can play videos; links expire after an hour.
-  const signed = profile ? await supabase.storage.from("library").createSignedUrl(v.video_path, 3600) : null;
+  const [signed, badges] = await Promise.all([
+    profile ? supabase.storage.from("library").createSignedUrl(v.video_path, 3600) : null,
+    loadBadges(supabase),
+  ]);
+  const badge = v.instructor ? badges.get(v.instructor.id) : null;
   const chapters = [...(v.library_chapters ?? [])].sort((a, b) => a.in_ms - b.in_ms);
   const translations = await translateTexts([v.explanation], t.locale);
   // Fill in the request form with this teacher and the same piece.
@@ -69,9 +75,12 @@ async function Video({ params }: Pick<PageProps<"/library/[id]">, "params">) {
         <p className="text-sm text-zinc-600">
           {libraryPieceLabel(v)} · {t(v.instruments.name)} · {formatDuration(v.duration_seconds)} ·{" "}
           {v.instructor ? (
-            <Link href={`/teachers/${v.instructor.id}`} className="underline">
-              {v.instructor.display_name ?? t("Teacher")}
-            </Link>
+            <>
+              <Link href={`/teachers/${v.instructor.id}`} className="underline">
+                {v.instructor.display_name ?? t("Teacher")}
+              </Link>{" "}
+              <VerifiedBadge badge={badge} />
+            </>
           ) : (
             t("Teacher")
           )}

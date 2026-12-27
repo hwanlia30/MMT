@@ -1,6 +1,7 @@
 import { en, type T } from "@/lib/i18n/translate";
 import type { TeacherPrices } from "@/lib/pricing";
 import type { createClient } from "@/lib/supabase/server";
+import { loadBadges, type Badge } from "@/lib/verification";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -31,12 +32,13 @@ export async function loadTeachers(supabase: Client, id?: string) {
   if (id) query = query.eq("id", id);
   let priceQuery = supabase.from("teacher_prices").select("instructor_id, price_5, price_10, price_15");
   if (id) priceQuery = priceQuery.eq("instructor_id", id);
-  const [{ data: teachers }, { data: instruments }, { data: ratings }, { data: prices }, { data: summaries }] = await Promise.all([
+  const [{ data: teachers }, { data: instruments }, { data: ratings }, { data: prices }, { data: summaries }, badges] = await Promise.all([
     query.returns<Teacher[]>(),
     supabase.from("instruments").select("id, name"),
     supabase.rpc("instructor_ratings"),
     priceQuery.returns<(TeacherPrices & { instructor_id: string })[]>(),
     supabase.rpc("teacher_summaries"),
+    loadBadges(supabase),
   ]);
   const deliveredOf = new Map(((summaries ?? []) as { instructor_id: string; delivered: number }[]).map((x) => [x.instructor_id, x.delivered]));
   const priceOf = new Map((prices ?? []).map((p) => [p.instructor_id, { price_5: p.price_5, price_10: p.price_10, price_15: p.price_15 }]));
@@ -44,14 +46,43 @@ export async function loadTeachers(supabase: Client, id?: string) {
   const ratingOf = new Map(((ratings ?? []) as Rating[]).map((r) => [r.instructor_id, r]));
   return {
     instruments: instruments ?? [],
-    teachers: (teachers ?? []).map((t) => ({
-      ...t,
-      instrumentNames: (t.instrument_ids ?? []).map((i) => instrumentName.get(i)).filter(Boolean) as string[],
-      rating: ratingOf.get(t.id) ?? null,
-      prices: priceOf.get(t.id) ?? null,
-      delivered: deliveredOf.get(t.id) ?? 0,
-    })),
+    badges,
+    teachers: sortTeachers(
+      (teachers ?? []).map((t) => ({
+        ...t,
+        instrumentNames: (t.instrument_ids ?? []).map((i) => instrumentName.get(i)).filter(Boolean) as string[],
+        rating: ratingOf.get(t.id) ?? null,
+        prices: priceOf.get(t.id) ?? null,
+        delivered: deliveredOf.get(t.id) ?? 0,
+        badge: badges.get(t.id) ?? null,
+      })),
+    ),
   };
+}
+
+type Ranked = { display_name: string | null; rating: Rating | null; delivered: number; badge: Badge | null };
+
+// Verified teachers first; within each group, by rating, then critiques delivered.
+export function compareTeachers(a: Ranked, b: Ranked) {
+  return (
+    Number(Boolean(b.badge)) - Number(Boolean(a.badge)) ||
+    (b.rating?.ratings ? (b.rating.average ?? 0) : -1) - (a.rating?.ratings ? (a.rating.average ?? 0) : -1) ||
+    b.delivered - a.delivered ||
+    (a.display_name ?? "").localeCompare(b.display_name ?? "")
+  );
+}
+
+export function sortTeachers<X extends Ranked>(list: X[]) {
+  return [...list].sort(compareTeachers);
+}
+
+// A row of 1–2 unverified teachers near the top, so new teachers are seen too.
+// Prefers those who joined most recently.
+export function newTeachers<X extends Ranked & { id: string; created_at: string }>(list: X[], count = 2) {
+  return list
+    .filter((x) => !x.badge)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, count);
 }
 
 export function ratingText(r: Rating | null, t: T = en) {

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useT } from "@/lib/i18n/client";
+import { VerifiedBadge } from "@/components/teacher/VerifiedBadge";
 import { useEffect, useRef, useState } from "react";
 import {
   FOCUS_TAGS,
@@ -26,7 +27,14 @@ import { acceptPrivacyNotice, createCritiqueRequest } from "./actions";
 
 export type InstrumentOption = { id: number; name: string };
 
-export type InstructorOption = { id: string; name: string; instrumentIds: number[]; rating: string | null; prices: TeacherPrices | null };
+export type InstructorOption = {
+  id: string;
+  name: string;
+  instrumentIds: number[];
+  rating: string | null;
+  prices: TeacherPrices | null;
+  verifiedYear: number | null;
+};
 
 type Phase =
   | { name: "editing" }
@@ -315,6 +323,7 @@ export function SubmissionForm({
                   disabled={busy || !tc.prices}
                 />
                 <span className="font-medium">{tc.name}</span>
+                {tc.verifiedYear && <VerifiedBadge badge={{ verified_year: tc.verifiedYear }} />}
                 {tc.rating && <span className="text-zinc-500">★ {tc.rating}</span>}
                 <Link href={`/teachers/${tc.id}`} target="_blank" className="text-xs text-zinc-500 underline">
                   {t("portfolio")}

@@ -11,6 +11,7 @@ import { StatusMessages } from "@/components/auth/AuthForms";
 import { PriceEditor } from "@/components/pricing/PriceEditor";
 import type { TeacherPrices } from "@/lib/pricing";
 import { CRITIQUE_LANGUAGES, MAX_EDUCATION, MAX_LINKS, parseEducation } from "@/lib/profile";
+import { Verification } from "./Verification";
 import { addPerformanceLink, removePerformanceLink, savePrices, updateProfile } from "./actions";
 
 const field = "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm";
@@ -239,6 +240,8 @@ async function Account() {
           )}
         </section>
       )}
+
+      {me.role === "instructor" && <Verification userId={me.id} />}
 
       {me.role === "student" && (
         <section className="space-y-2">
