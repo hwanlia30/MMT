@@ -1,6 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { notifyDelivered } from "@/lib/notify";
 import type { SegmentRow } from "@/lib/segments";
 import { createClient } from "@/lib/supabase/server";
 
@@ -31,6 +33,7 @@ export async function submitCritique(requestId: string) {
   const supabase = await createClient();
   const { error } = await supabase.rpc("submit_critique", { p_request_id: requestId });
   if (error) return { error: error.message };
+  after(() => notifyDelivered(requestId));
   redirect("/critiques?delivered=1");
 }
 

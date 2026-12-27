@@ -17,6 +17,7 @@ export type ReviewCritique = {
   requestId: string;
   status: string;
   dueAt: string | null;
+  missed: boolean; // cancelled because the teacher missed the deadline (refunded)
   teacherId: string | null;
   teacherName: string;
   delivered: boolean;
@@ -147,17 +148,19 @@ function CritiqueCard({
             c.teacherName
           )}
         </h2>
-        <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs">{t(STATUS_LABELS[c.status] ?? c.status)}</span>
+        <span className="rounded bg-zinc-100 px-2 py-0.5 text-xs">{c.missed ? t("Missed deadline") : t(STATUS_LABELS[c.status] ?? c.status)}</span>
       </div>
 
       {!c.delivered ? (
         <>
           <p className="text-sm text-zinc-600">
-            {c.status === "cancelled"
-              ? t("You withdrew this request.")
-              : c.dueAt
-                ? t("Critique due {date}.", { date: formatKst(c.dueAt, t.locale) })
-                : t("The VirtuosoConnect team will assign a teacher.")}
+            {c.missed
+              ? t("The teacher missed the deadline, so your tokens were returned.")
+              : c.status === "cancelled"
+                ? t("You withdrew this request.")
+                : c.dueAt
+                  ? t("Critique due {date}.", { date: formatKst(c.dueAt, t.locale) })
+                  : t("The VirtuosoConnect team will assign a teacher.")}
           </p>
           {(c.status === "unassigned" || c.status === "assigned") && (
             <form action={withdrawRequest}>

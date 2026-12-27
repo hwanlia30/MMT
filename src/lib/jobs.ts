@@ -1,5 +1,6 @@
 import { SITE_URL, emailUser } from "@/lib/email";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { notifyDueSoon, notifyMissed } from "@/lib/notify";
 
 // Scheduled work, run by /api/cron (hourly when hosted) or the admin page's
 // "Run scheduled jobs now" button. Each job is safe to run again: it marks
@@ -32,9 +33,45 @@ async function badgeReminders() {
   return sent;
 }
 
-export type JobResult = { ok: false; error: string } | { ok: true; badgeReminders: number };
+// Cancel requests past their deadline, refund them, and tell both people.
+async function missedDeadlines() {
+  const admin = createAdminClient()!;
+  const { data, error } = await admin.rpc("process_missed_deadlines");
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as { missed_request: string; refunded: number }[];
+  for (const r of rows) await notifyMissed(r.missed_request, r.refunded);
+  return rows.length;
+}
+
+// About a day before the deadline, remind the teacher and tell the student.
+async function dueSoon() {
+  const admin = createAdminClient()!;
+  const { data } = await admin
+    .from("critique_requests")
+    .select("id")
+    .in("status", ["assigned", "in_progress"])
+    .is("due_soon_sent_at", null)
+    .gt("due_at", new Date().toISOString())
+    .lte("due_at", new Date(Date.now() + 24 * 3_600_000).toISOString());
+  let sent = 0;
+  for (const r of data ?? []) {
+    if (await notifyDueSoon(r.id)) {
+      await admin.from("critique_requests").update({ due_soon_sent_at: new Date().toISOString() }).eq("id", r.id);
+      sent++;
+    }
+  }
+  return sent;
+}
+
+export type JobResult =
+  | { ok: false; error: string }
+  | { ok: true; missedDeadlines: number; dueSoonEmails: number; badgeReminders: number };
 
 export async function runJobs(): Promise<JobResult> {
   if (!createAdminClient()) return { ok: false, error: "SUPABASE_SECRET_KEY is not set, so scheduled jobs can't run." };
-  return { ok: true, badgeReminders: await badgeReminders() };
+  try {
+    return { ok: true, missedDeadlines: await missedDeadlines(), dueSoonEmails: await dueSoon(), badgeReminders: await badgeReminders() };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
 }

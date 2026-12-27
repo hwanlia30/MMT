@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { StatusMessages } from "@/components/auth/AuthForms";
+import { MissedDeadline } from "./MissedDeadline";
 import { getT } from "@/lib/i18n/server";
 import { translateTexts } from "@/lib/machine-translate";
 import { MIN_CRITIQUES_FOR_STATS } from "@/lib/profile";
@@ -32,6 +34,8 @@ type RequestWithCritique = {
   id: string;
   status: string;
   due_at: string | null;
+  missed_at: string | null;
+  replaces_id: string | null;
   student_choice: "keep" | "switch" | null;
   instructor: { id: string; display_name: string | null } | null;
   // One critique per request, so Supabase returns a single object (or null
@@ -83,7 +87,7 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
     supabase
       .from("critique_requests")
       .select(
-        "id, status, due_at, student_choice, price_won, instructor:profiles!critique_requests_instructor_id_fkey(id, display_name), critiques(summary, studio_seconds, top_priority_ids, rating, rating_comment, segments(id, in_ms, out_ms, focus_tag, comment, demo_path))",
+        "id, status, due_at, missed_at, replaces_id, student_choice, price_won, instructor:profiles!critique_requests_instructor_id_fkey(id, display_name), critiques(summary, studio_seconds, top_priority_ids, rating, rating_comment, segments(id, in_ms, out_ms, focus_tag, comment, demo_path))",
       )
       .eq("submission_id", id)
       .order("created_at")
@@ -103,9 +107,9 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
   if (!s) {
     return (
       <p className="text-sm text-zinc-600">
-        This submission isn&apos;t yours.{" "}
+        {t("This submission isn't yours.")}{" "}
         <Link href="/critiques" className="underline">
-          Back
+          {t("Back")}
         </Link>
       </p>
     );
@@ -132,6 +136,7 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
       requestId: r.id,
       status: r.status,
       dueAt: r.due_at,
+      missed: !!r.missed_at,
       teacherId: r.instructor?.id ?? null,
       teacherName: r.instructor?.display_name || (r.instructor ? t("Teacher") : t("Waiting for a teacher")),
       delivered: !!c,
@@ -184,11 +189,24 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
           <span className="font-medium">{t("Your request:")}</span> {s.special_request}
         </p>
       </div>
+      <StatusMessages searchParams={searchParams} />
       {sent && (
         <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">
           {t("Sent. Each teacher's critique appears here when it's ready (within 5 business days).")}
         </p>
       )}
+      {(requests ?? [])
+        .filter((r) => r.missed_at && !(requests ?? []).some((x) => x.replaces_id === r.id))
+        .slice(-1)
+        .map((r) => (
+          <MissedDeadline
+            key={r.id}
+            requestId={r.id}
+            instrumentId={s.instrument_id}
+            durationSeconds={s.duration_seconds}
+            usedTeacherIds={teacherIds}
+          />
+        ))}
       {video.data ? (
         <Review videoUrl={video.data.signedUrl} critiques={critiques} tokens={balance ?? 0} instrumentId={s.instrument_id} translations={translations} />
       ) : (
