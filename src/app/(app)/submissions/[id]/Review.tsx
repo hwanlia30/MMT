@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { ReportButton } from "@/components/ReportButton";
 import { VideoPlayer, type VideoPlayerHandle } from "@/components/VideoPlayer";
-import { CRITIQUE_TOKENS, KEEP_LEARNING_TOKENS, STATUS_LABELS, focusLabel, formatKst } from "@/lib/critiques";
+import { STATUS_LABELS, focusLabel, formatKst } from "@/lib/critiques";
+import { KEEP_LEARNING_CRITIQUES, tokenText } from "@/lib/pricing";
 import { TAG_COLORS, UNTAGGED_COLOR, formatRange, isPoint, type Segment } from "@/lib/segments";
 import { withdrawRequest } from "@/app/(app)/critiques/actions";
 import { continueWithTeacher, declineTeacher, rateCritique } from "./actions";
@@ -22,6 +23,7 @@ export type ReviewCritique = {
   ratingComment: string | null;
   matched: boolean;
   choice: "keep" | "switch" | null;
+  keepTokens: number | null; // tokens to keep learning with this teacher
   segments: (Segment & { demoUrl: string | null })[];
 };
 
@@ -252,11 +254,11 @@ function Rating({ c }: { c: ReviewCritique }) {
   );
 }
 
-const tokenWord = (n: number) => `${n} token${n === 1 ? "" : "s"}`;
+const tokenWord = tokenText;
 
 // After trying a teacher, the student says whether to keep learning with them.
-// Keeping them costs KEEP_LEARNING_TOKENS; trying someone else is a new
-// critique, which also costs tokens.
+// Keeping them costs KEEP_LEARNING_CRITIQUES times their price for this
+// recording's length; trying someone else is a new critique at their price.
 function TeacherChoice({ c, context }: { c: ReviewCritique; context: ChoiceContext }) {
   const [choice, setChoice] = useState<"keep" | "switch" | null>(c.matched ? "keep" : c.choice);
   const [error, setError] = useState("");
@@ -277,7 +279,7 @@ function TeacherChoice({ c, context }: { c: ReviewCritique; context: ChoiceConte
   if (choice === "switch") {
     return (
       <p className="rounded-md bg-zinc-100 p-2 text-sm text-zinc-700">
-        You chose to try someone else. A critique from another teacher uses {tokenWord(CRITIQUE_TOKENS)}.{" "}
+        You chose to try someone else. A critique from another teacher uses tokens at their price.{" "}
         <Link href={otherTeachers} className="underline">
           See other musicians
         </Link>
@@ -285,7 +287,8 @@ function TeacherChoice({ c, context }: { c: ReviewCritique; context: ChoiceConte
     );
   }
 
-  const canKeep = context.tokens >= KEEP_LEARNING_TOKENS;
+  const keep = c.keepTokens;
+  const canKeep = keep !== null && context.tokens >= keep;
   return (
     <div className="space-y-2 rounded-md border border-zinc-200 p-3 text-sm">
       <p className="font-medium">Do you want to keep learning with {c.teacherName}?</p>
@@ -296,7 +299,7 @@ function TeacherChoice({ c, context }: { c: ReviewCritique; context: ChoiceConte
           onClick={async () => {
             if (
               !confirm(
-                `Keep learning with ${c.teacherName}? This uses ${tokenWord(KEEP_LEARNING_TOKENS)}, and we'll share your name and email with them.`,
+                `Keep learning with ${c.teacherName}? This uses ${tokenWord(keep ?? 0)} (${KEEP_LEARNING_CRITIQUES} critiques at their price), and we'll share your name and email with them.`,
               )
             )
               return;
@@ -308,13 +311,13 @@ function TeacherChoice({ c, context }: { c: ReviewCritique; context: ChoiceConte
           }}
           className="rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-white hover:bg-zinc-700 disabled:opacity-40"
         >
-          Yes, keep this teacher ({tokenWord(KEEP_LEARNING_TOKENS)})
+          Yes, keep this teacher ({keep === null ? "prices not set" : tokenWord(keep)})
         </button>
         <button
           type="button"
           disabled={busy}
           onClick={async () => {
-            if (!confirm(`Not ${c.teacherName}? You can try another teacher; their critique uses ${tokenWord(CRITIQUE_TOKENS)}.`)) return;
+            if (!confirm(`Not ${c.teacherName}? You can try another teacher; their critique uses tokens at their price.`)) return;
             setBusy(true);
             const { error } = await declineTeacher(c.requestId);
             setBusy(false);

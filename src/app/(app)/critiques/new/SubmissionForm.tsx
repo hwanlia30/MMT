@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
-  CRITIQUE_TOKENS,
   FOCUS_TAGS,
   GOALS,
   MAX_FOCUS_TAGS,
@@ -16,6 +15,7 @@ import {
   formatDuration,
 } from "@/lib/critiques";
 import { PieceFields, type PieceValue } from "@/components/PieceFields";
+import { PRICE_TIERS, formatWon, lengthFor, priceFor, tokenText, tokensFor, type TeacherPrices } from "@/lib/pricing";
 import { formatPieceText, type ComposerName } from "@/lib/composers";
 import { createClient } from "@/lib/supabase/client";
 import { readVideoDuration, resumableUpload } from "@/lib/upload";
@@ -23,7 +23,7 @@ import { acceptPrivacyNotice, createCritiqueRequest } from "./actions";
 
 export type InstrumentOption = { id: number; name: string };
 
-export type InstructorOption = { id: string; name: string; instrumentIds: number[]; rating: string | null };
+export type InstructorOption = { id: string; name: string; instrumentIds: number[]; rating: string | null; prices: TeacherPrices | null };
 
 type Phase =
   | { name: "editing" }
@@ -67,6 +67,11 @@ export function SubmissionForm({
   const uploaded = useRef<{ video?: [File, string]; score?: [File, string] }>({});
 
   const teachers = instructors.filter((t) => t.instrumentIds.includes(Number(instrumentId)));
+  // The price follows the recording's length (e.g. 6 minutes uses the 10-minute price).
+  const chosen = teachers.find((t) => t.id === planTeacher) ?? null;
+  const length = video ? lengthFor(video.duration) : null;
+  const price = chosen?.prices && length ? priceFor(chosen.prices, length) : null;
+  const cost = price ? tokensFor(price) : null;
   const busy = phase.name !== "editing";
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
 
@@ -124,7 +129,9 @@ export function SubmissionForm({
       return setError("Confirm your face is out of the frame, or turn off anonymous sending.");
     }
     if (!video) return setError("Add your performance video.");
-    if (balance < CRITIQUE_TOKENS) return setError("You don't have enough tokens for a critique.");
+    if (!chosen) return setError("Choose a teacher.");
+    if (!cost) return setError("This teacher hasn't set their prices yet. Choose another teacher.");
+    if (balance < cost) return setError(`This critique uses ${tokenText(cost)}; you have ${tokenText(balance)}.`);
     if (!hasConsent && form.get("privacy") !== "on") {
       return setError("Please read and accept the privacy notice.");
     }
@@ -175,7 +182,7 @@ export function SubmissionForm({
         scorePath,
         durationSeconds: Math.round(video.duration * 100) / 100,
         isAnonymous: anonymous,
-        instructorIds: planTeacher ? [planTeacher] : [],
+        instructorIds: [chosen.id],
       });
       // On success the action redirects, so we only get here on failure.
       setError(result.error);
@@ -189,8 +196,8 @@ export function SubmissionForm({
     <form onSubmit={submit} className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white p-4 text-sm">
         <span>
-          A critique uses <strong>{CRITIQUE_TOKENS} token{CRITIQUE_TOKENS > 1 ? "s" : ""}</strong>. You have{" "}
-          <strong>{balance}</strong>.
+          Each teacher sets their price by recording length (1 token = ₩100). You have{" "}
+          <strong>{tokenText(balance)}</strong>.
         </span>
         <Link href="/teachers" target="_blank" className="underline">
           Browse musicians&apos; portfolios
@@ -284,29 +291,38 @@ export function SubmissionForm({
         {!instrumentId ? (
           <p className="text-sm text-zinc-600">Choose your instrument first.</p>
         ) : teachers.length === 0 ? (
-          <p className="text-sm text-zinc-600">
-            No teachers for this instrument yet. The VirtuosoConnect team will find one.
-          </p>
+          <p className="text-sm text-zinc-600">No teachers for this instrument yet.</p>
         ) : (
           <div className="space-y-2">
-            <label className="flex items-center gap-2 text-sm">
-              <input type="radio" name="teacher" checked={planTeacher === ""} onChange={() => setPlanTeacher("")} disabled={busy} />
-              Any available teacher
-            </label>
             {teachers.map((t) => (
-              <label key={t.id} className="flex items-center gap-2 text-sm">
+              <label
+                key={t.id}
+                className={`flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border p-3 text-sm ${
+                  planTeacher === t.id ? "border-zinc-900 bg-zinc-50" : "border-zinc-200"
+                } ${t.prices ? "" : "opacity-60"}`}
+              >
                 <input
                   type="radio"
                   name="teacher"
                   checked={planTeacher === t.id}
                   onChange={() => setPlanTeacher(t.id)}
-                  disabled={busy}
+                  disabled={busy || !t.prices}
                 />
-                {t.name}
+                <span className="font-medium">{t.name}</span>
                 {t.rating && <span className="text-zinc-500">★ {t.rating}</span>}
                 <Link href={`/teachers/${t.id}`} target="_blank" className="text-xs text-zinc-500 underline">
                   portfolio
                 </Link>
+                <span className="basis-full pl-6 text-xs text-zinc-600">
+                  {t.prices
+                    ? PRICE_TIERS.map((tier) => (
+                        <span key={tier.minutes} className={length === tier.minutes ? "font-semibold text-zinc-900" : ""}>
+                          {tier.minutes > 5 ? " · " : ""}
+                          {tier.minutes} min {formatWon(priceFor(t.prices!, tier.minutes))}
+                        </span>
+                      ))
+                    : "Prices not set yet"}
+                </span>
               </label>
             ))}
           </div>
@@ -361,7 +377,19 @@ export function SubmissionForm({
             disabled={busy}
           />
         </label>
-        {video && <p className="text-sm text-zinc-700">Length {formatDuration(video.duration)}</p>}
+        {video && (
+          <p className="text-sm text-zinc-700">
+            Length {formatDuration(video.duration)}: uses the up-to-{length}-minute price
+            {price && chosen ? (
+              <>
+                {" "}
+                of {chosen.name}: <strong>{formatWon(price)}</strong> ({tokenText(cost!)}).
+              </>
+            ) : (
+              ". Choose a teacher to see the price."
+            )}
+          </p>
+        )}
         <label className={label}>
           <span>Score (optional, PDF up to 20 MB)</span>
           <input
@@ -406,7 +434,9 @@ export function SubmissionForm({
           ? "Uploading…"
           : phase.name === "saving"
             ? "Sending…"
-            : `Send (${CRITIQUE_TOKENS} token${CRITIQUE_TOKENS > 1 ? "s" : ""})`}
+            : cost
+              ? `Send (${tokenText(cost)})`
+              : "Send"}
       </button>
     </form>
   );

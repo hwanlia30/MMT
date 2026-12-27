@@ -2,7 +2,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ReportButton } from "@/components/ReportButton";
 import { SetupNotice } from "@/components/SetupNotice";
-import { CRITIQUE_TOKENS, KEEP_LEARNING_TOKENS, formatDuration } from "@/lib/critiques";
+import { PriceList } from "@/components/pricing/PriceList";
+import { formatDuration } from "@/lib/critiques";
+import { KEEP_LEARNING_CRITIQUES } from "@/lib/pricing";
 import { LIBRARY_SELECT, libraryPieceLabel, type LibraryVideo } from "@/lib/library";
 import { busyUntil, formatDay, formatRange, todayKst, upcoming, type BusyRange } from "@/lib/busy";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
@@ -82,20 +84,26 @@ async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) 
             {(videos ?? []).length} performance{(videos ?? []).length === 1 ? "" : "s"}
           </p>
         </div>
-        {profile?.role === "student" && (
+        {profile?.role === "student" && t.prices && (
           <div className="space-y-1 text-center">
             <Link
               href={requestHref}
-              className="inline-block rounded-md bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-700"
+              className="btn-press inline-block rounded-md bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-700"
             >
-              Request a critique · {CRITIQUE_TOKENS} token{CRITIQUE_TOKENS === 1 ? "" : "s"}
+              Request a critique
             </Link>
             <p className="max-w-56 text-xs text-zinc-500">
-              Like their critique? Keep learning with {name} for {KEEP_LEARNING_TOKENS} tokens.
+              Like their critique? Keep learning with {name} for {KEEP_LEARNING_CRITIQUES} critiques&apos; price.
             </p>
           </div>
         )}
       </div>
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-bold">Prices</h2>
+        <PriceList prices={t.prices} />
+        <p className="text-xs text-zinc-500">The price is chosen from your recording&apos;s length. 1 token = ₩100.</p>
+      </section>
 
       {busy.length > 0 && (
         <section className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-5">

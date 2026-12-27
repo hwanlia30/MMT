@@ -28,8 +28,9 @@ export async function setRole(formData: FormData) {
 
 export async function changeCredits(formData: FormData) {
   const amount = Number(formData.get("amount"));
-  if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 50) {
-    throw new Error("Enter a whole number of credits between -50 and 50 (not 0).");
+  // 1 token = ₩100, so 20,000 tokens is ₩2,000,000.
+  if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 20000) {
+    throw new Error("Enter a whole number of tokens between -20,000 and 20,000 (not 0).");
   }
   const supabase = await createClient();
   const { error } = await supabase.from("credit_ledger").insert({

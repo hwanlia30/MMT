@@ -5,11 +5,11 @@ import { LandingPage } from "@/components/landing/LandingPage";
 import { SiteHeader } from "@/components/SiteHeader";
 import { TeacherDashboard } from "@/components/teacher/TeacherDashboard";
 import { SetupNotice } from "@/components/SetupNotice";
-import { CRITIQUE_TOKENS, KEEP_LEARNING_TOKENS } from "@/lib/critiques";
+import { KEEP_LEARNING_CRITIQUES, PRICE_TIERS, tokensFor } from "@/lib/pricing";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient, getCurrentUser, type Profile } from "@/lib/supabase/server";
 
-const tokens = (n: number) => `${n} token${n === 1 ? "" : "s"}`;
+const tokens = (n: number) => `${n.toLocaleString("en-US")} token${n === 1 ? "" : "s"}`;
 
 // The three ways to use VirtuosoConnect. Looking is free; a critique and
 // keeping a teacher use tokens. There is no free trial.
@@ -24,7 +24,7 @@ const plans = [
   },
   {
     name: "Critique",
-    price: tokens(CRITIQUE_TOKENS),
+    price: `From ${tokens(tokensFor(PRICE_TIERS[0].min))}`,
     title: "Get a critique",
     text: "Send one recording to the musician you choose. Their feedback is pinned to the exact passages, within 5 business days.",
     href: "/critiques/new",
@@ -32,7 +32,7 @@ const plans = [
   },
   {
     name: "Keep learning",
-    price: `${tokens(KEEP_LEARNING_TOKENS)} after a critique`,
+    price: `${KEEP_LEARNING_CRITIQUES} critiques' price`,
     title: "Keep learning with one teacher",
     text: "After their critique, tell us if the teacher is right for you. Keep them, or try someone else with a new critique.",
     href: "/critiques",

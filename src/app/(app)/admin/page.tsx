@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { WON_PER_TOKEN, formatWon } from "@/lib/pricing";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SetupNotice } from "@/components/SetupNotice";
@@ -313,9 +314,11 @@ async function Console() {
                   <td className="p-3">
                     {u.role === "student" ? (
                       <form action={changeCredits} className="flex flex-wrap items-center gap-2">
-                        <span className="w-6 font-medium">{u.credits}</span>
+                        <span className="w-28 font-medium">
+                          {u.credits.toLocaleString("en-US")} <span className="text-xs font-normal text-zinc-500">({formatWon(u.credits * WON_PER_TOKEN)})</span>
+                        </span>
                         <input type="hidden" name="user_id" value={u.id} />
-                        <input name="amount" type="number" defaultValue={3} min={-50} max={50} className={`${small} w-16`} />
+                        <input name="amount" type="number" defaultValue={300} min={-20000} max={20000} step={1} className={`${small} w-24`} />
                         <input name="note" placeholder="note (optional)" className={`${small} w-36`} />
                         <button className={button}>Add</button>
                       </form>
@@ -340,7 +343,7 @@ async function Console() {
           </table>
         </div>
         <p className="text-xs text-zinc-500">
-          Use a negative number to remove credits. Teachers must set their instruments on their account page before
+          Tokens: 1 token = ₩100, so 300 tokens pays for a ₩30,000 critique. Use a negative number to remove tokens. Teachers must set their instruments on their account page before
           students can choose them.
         </p>
       </section>

@@ -4,6 +4,7 @@ import { SetupNotice } from "@/components/SetupNotice";
 import { LIBRARY_SELECT, libraryPieceLabel, type LibraryVideo } from "@/lib/library";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
+import { PriceList } from "@/components/pricing/PriceList";
 import { loadTeachers, ratingText } from "@/lib/teachers";
 
 const chip = (on: boolean) =>
@@ -100,6 +101,7 @@ async function Musicians({ searchParams }: Pick<PageProps<"/teachers">, "searchP
                       ))}
                     </ul>
                   )}
+                  <PriceList prices={t.prices} compact />
                   {t.background && <p className="line-clamp-2 flex-1 text-sm text-zinc-700">{t.background}</p>}
                   <span className="text-sm font-semibold">View portfolio →</span>
                 </Link>
