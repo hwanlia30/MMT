@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { ReportButton } from "@/components/ReportButton";
 import { SetupNotice } from "@/components/SetupNotice";
 import { PriceList } from "@/components/pricing/PriceList";
+import { TeacherFacts } from "@/components/teacher/TeacherFacts";
+import type { TeacherStats } from "@/lib/profile";
 import { formatDuration } from "@/lib/critiques";
 import { KEEP_LEARNING_CRITIQUES } from "@/lib/pricing";
 import { LIBRARY_SELECT, libraryPieceLabel, type LibraryVideo } from "@/lib/library";
@@ -30,7 +32,7 @@ async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) 
   const { profile } = await getCurrentUser();
   const supabase = await createClient();
   const today = todayKst(); // after createClient, which marks request-time work
-  const [{ teachers }, { data: videos }, { data: busyRows }] = await Promise.all([
+  const [{ teachers }, { data: videos }, { data: busyRows }, { data: statRows }, { data: links }] = await Promise.all([
     loadTeachers(supabase, id),
     supabase
       .from("library_videos")
@@ -45,7 +47,10 @@ async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) 
       .eq("instructor_id", id)
       .gte("ends_on", today)
       .returns<BusyRange[]>(),
+    supabase.rpc("teacher_stats", { p_instructor_id: id }),
+    supabase.from("teacher_links").select("id, title, url").eq("instructor_id", id).order("created_at"),
   ]);
+  const stats = ((statRows ?? []) as TeacherStats[])[0] ?? null;
   const t = teachers[0];
   const busy = upcoming(busyRows ?? [], today);
   const until = busyUntil(busy, today);
@@ -98,6 +103,17 @@ async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) 
           </div>
         )}
       </div>
+
+      <TeacherFacts
+        name={name}
+        joinedAt={t.created_at}
+        stats={stats}
+        education={t.education}
+        teachingYears={t.teaching_years}
+        ensembles={t.ensembles}
+        languages={t.languages}
+        links={links ?? []}
+      />
 
       <section className="space-y-2">
         <h2 className="text-lg font-bold">Prices</h2>

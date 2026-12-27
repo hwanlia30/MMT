@@ -6,6 +6,7 @@ import { ReportButton } from "@/components/ReportButton";
 import { VideoPlayer, type VideoPlayerHandle } from "@/components/VideoPlayer";
 import { STATUS_LABELS, focusLabel, formatKst } from "@/lib/critiques";
 import { KEEP_LEARNING_CRITIQUES, tokenText } from "@/lib/pricing";
+import { minutesText } from "@/lib/profile";
 import { TAG_COLORS, UNTAGGED_COLOR, formatRange, isPoint, type Segment } from "@/lib/segments";
 import { withdrawRequest } from "@/app/(app)/critiques/actions";
 import { continueWithTeacher, declineTeacher, rateCritique } from "./actions";
@@ -18,6 +19,7 @@ export type ReviewCritique = {
   teacherName: string;
   delivered: boolean;
   summary: string;
+  studioSeconds: number | null; // shown only once the teacher has enough delivered critiques
   topPriorityIds: string[];
   rating: number | null;
   ratingComment: string | null;
@@ -156,6 +158,9 @@ function CritiqueCard({
       ) : (
         <>
           <p className="whitespace-pre-wrap text-sm">{c.summary}</p>
+          {c.studioSeconds !== null && c.studioSeconds > 0 && (
+            <p className="text-xs text-zinc-500">Your teacher spent {minutesText(c.studioSeconds)} on this critique.</p>
+          )}
           {priorities.length > 0 && (
             <div className="rounded-md bg-amber-50 p-2 text-sm">
               <p className="font-medium">★ Top priorities</p>

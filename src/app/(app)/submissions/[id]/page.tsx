@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MIN_CRITIQUES_FOR_STATS } from "@/lib/profile";
 import { KEEP_LEARNING_CRITIQUES, lengthFor, priceFor, tokensFor, type TeacherPrices } from "@/lib/pricing";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -34,6 +35,7 @@ type RequestWithCritique = {
   // until it is delivered: students can't read drafts).
   critiques: {
     summary: string;
+    studio_seconds: number | null;
     top_priority_ids: string[];
     rating: number | null;
     rating_comment: string | null;
@@ -77,7 +79,7 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
     supabase
       .from("critique_requests")
       .select(
-        "id, status, due_at, student_choice, price_won, instructor:profiles!critique_requests_instructor_id_fkey(id, display_name), critiques(summary, top_priority_ids, rating, rating_comment, segments(id, in_ms, out_ms, focus_tag, comment, demo_path))",
+        "id, status, due_at, student_choice, price_won, instructor:profiles!critique_requests_instructor_id_fkey(id, display_name), critiques(summary, studio_seconds, top_priority_ids, rating, rating_comment, segments(id, in_ms, out_ms, focus_tag, comment, demo_path))",
       )
       .eq("submission_id", id)
       .order("created_at")
@@ -91,6 +93,8 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
     ? await supabase.from("teacher_prices").select("instructor_id, price_5, price_10, price_15").in("instructor_id", teacherIds).returns<(TeacherPrices & { instructor_id: string })[]>()
     : { data: [] };
   const priceOf = new Map((prices ?? []).map((p) => [p.instructor_id, p]));
+  const { data: summaries } = await supabase.rpc("teacher_summaries");
+  const deliveredBy = new Map(((summaries ?? []) as { instructor_id: string; delivered: number }[]).map((x) => [x.instructor_id, x.delivered]));
 
   if (!s) {
     return (
@@ -128,6 +132,8 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
       teacherName: r.instructor?.display_name || (r.instructor ? "Teacher" : "Waiting for a teacher"),
       delivered: !!c,
       summary: c?.summary ?? "",
+      studioSeconds:
+        c && r.instructor && (deliveredBy.get(r.instructor.id) ?? 0) >= MIN_CRITIQUES_FOR_STATS ? (c.studio_seconds ?? null) : null,
       topPriorityIds: c?.top_priority_ids ?? [],
       rating: c?.rating ?? null,
       ratingComment: c?.rating_comment ?? null,

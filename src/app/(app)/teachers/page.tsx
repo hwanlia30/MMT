@@ -5,6 +5,7 @@ import { LIBRARY_SELECT, libraryPieceLabel, type LibraryVideo } from "@/lib/libr
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { PriceList } from "@/components/pricing/PriceList";
+import { joinedText } from "@/lib/profile";
 import { loadTeachers, ratingText } from "@/lib/teachers";
 
 const chip = (on: boolean) =>
@@ -90,7 +91,7 @@ async function Musicians({ searchParams }: Pick<PageProps<"/teachers">, "searchP
                     </span>
                   </div>
                   <p className="text-xs text-zinc-500">
-                    {ratingText(t.rating)} · {mine.length} performance{mine.length === 1 ? "" : "s"}
+                    {ratingText(t.rating)} · {mine.length} performance{mine.length === 1 ? "" : "s"} · {joinedText(t.created_at)}
                   </p>
                   {mine.length > 0 && (
                     <ul className="space-y-1 text-sm">

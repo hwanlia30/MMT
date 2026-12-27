@@ -10,6 +10,11 @@ export type Teacher = {
   background: string | null;
   sample_critique: string | null;
   suspended: boolean;
+  created_at: string;
+  education: unknown;
+  teaching_years: number | null;
+  ensembles: string | null;
+  languages: string[];
 };
 
 export type Rating = { instructor_id: string; average: number | null; ratings: number; delivered: number };
@@ -18,19 +23,21 @@ export type Rating = { instructor_id: string; average: number | null; ratings: n
 export async function loadTeachers(supabase: Client, id?: string) {
   let query = supabase
     .from("profiles")
-    .select("id, display_name, instrument_ids, background, sample_critique, suspended")
+    .select("id, display_name, instrument_ids, background, sample_critique, suspended, created_at, education, teaching_years, ensembles, languages")
     .eq("role", "instructor")
     .eq("suspended", false)
     .order("display_name");
   if (id) query = query.eq("id", id);
   let priceQuery = supabase.from("teacher_prices").select("instructor_id, price_5, price_10, price_15");
   if (id) priceQuery = priceQuery.eq("instructor_id", id);
-  const [{ data: teachers }, { data: instruments }, { data: ratings }, { data: prices }] = await Promise.all([
+  const [{ data: teachers }, { data: instruments }, { data: ratings }, { data: prices }, { data: summaries }] = await Promise.all([
     query.returns<Teacher[]>(),
     supabase.from("instruments").select("id, name"),
     supabase.rpc("instructor_ratings"),
     priceQuery.returns<(TeacherPrices & { instructor_id: string })[]>(),
+    supabase.rpc("teacher_summaries"),
   ]);
+  const deliveredOf = new Map(((summaries ?? []) as { instructor_id: string; delivered: number }[]).map((x) => [x.instructor_id, x.delivered]));
   const priceOf = new Map((prices ?? []).map((p) => [p.instructor_id, { price_5: p.price_5, price_10: p.price_10, price_15: p.price_15 }]));
   const instrumentName = new Map((instruments ?? []).map((i) => [i.id, i.name]));
   const ratingOf = new Map(((ratings ?? []) as Rating[]).map((r) => [r.instructor_id, r]));
@@ -41,6 +48,7 @@ export async function loadTeachers(supabase: Client, id?: string) {
       instrumentNames: (t.instrument_ids ?? []).map((i) => instrumentName.get(i)).filter(Boolean) as string[],
       rating: ratingOf.get(t.id) ?? null,
       prices: priceOf.get(t.id) ?? null,
+      delivered: deliveredOf.get(t.id) ?? 0,
     })),
   };
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { PRICE_TIERS, priceProblem } from "@/lib/pricing";
+import { CRITIQUE_LANGUAGES, MAX_EDUCATION, safeLink } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 
 // Users edit only these columns of their own profile (the database grants no others).
@@ -17,6 +18,17 @@ export async function updateProfile(formData: FormData) {
     patch.instrument_ids = formData.getAll("instrument_ids").map(Number).filter(Number.isInteger);
     patch.background = String(formData.get("background") ?? "").trim() || null;
     patch.sample_critique = String(formData.get("sample_critique") ?? "").trim() || null;
+    const schools = formData.getAll("edu_school").map((v) => String(v).trim());
+    const degrees = formData.getAll("edu_degree").map((v) => String(v).trim());
+    patch.education = schools
+      .map((school, i) => ({ school: school.slice(0, 120), degree: (degrees[i] ?? "").slice(0, 120) }))
+      .filter((e) => e.school)
+      .slice(0, MAX_EDUCATION);
+    const years = String(formData.get("teaching_years") ?? "").trim();
+    patch.teaching_years = years === "" ? null : Math.min(80, Math.max(0, Math.round(Number(years)) || 0));
+    patch.ensembles = String(formData.get("ensembles") ?? "").trim().slice(0, 1000) || null;
+    const known = new Set(CRITIQUE_LANGUAGES.map(([c]) => c));
+    patch.languages = formData.getAll("languages").map(String).filter((c) => known.has(c));
   }
   if (role === "student") patch.musician_type = String(formData.get("musician_type") ?? "") || null;
   const { error } = await supabase.from("profiles").update(patch).eq("id", userId);
@@ -41,4 +53,26 @@ export async function savePrices(formData: FormData) {
   if (error) redirect(`/account?error=${encodeURIComponent("Could not save your prices. Only teachers can set prices.")}`);
   revalidatePath("/account");
   redirect(`/account?message=${encodeURIComponent("Prices saved.")}`);
+}
+
+// A link to more of the teacher's performances. They must confirm the rights.
+export async function addPerformanceLink(formData: FormData) {
+  const back = (kind: string, text: string): never => redirect(`/account?${kind}=${encodeURIComponent(text)}#links`);
+  const title = String(formData.get("title") ?? "").trim();
+  const url = safeLink(String(formData.get("url") ?? ""));
+  if (!title) back("error", "Give the link a title, e.g. the piece and where you played it.");
+  if (!url) back("error", "Use a full link starting with https://");
+  if (formData.get("rights") !== "on") back("error", "Tick the box to confirm these are your own performances or that you may share them.");
+  const supabase = await createClient();
+  const { error } = await supabase.from("teacher_links").insert({ title: title.slice(0, 120), url, rights_confirmed: true });
+  if (error) back("error", "Could not add the link (at most 10 links, teachers only).");
+  revalidatePath("/account");
+  back("message", "Link added.");
+}
+
+export async function removePerformanceLink(formData: FormData) {
+  const supabase = await createClient();
+  await supabase.from("teacher_links").delete().eq("id", String(formData.get("id")));
+  revalidatePath("/account");
+  redirect("/account?message=Link%20removed.#links");
 }
