@@ -1,3 +1,4 @@
+import { en, type T } from "@/lib/i18n/translate";
 import type { TeacherPrices } from "@/lib/pricing";
 import type { createClient } from "@/lib/supabase/server";
 
@@ -53,7 +54,7 @@ export async function loadTeachers(supabase: Client, id?: string) {
   };
 }
 
-export function ratingText(r: Rating | null) {
-  if (!r || !r.ratings) return r?.delivered ? `${r.delivered} critiques, not rated yet` : "New teacher";
-  return `★ ${r.average} from ${r.ratings} rating${r.ratings > 1 ? "s" : ""}`;
+export function ratingText(r: Rating | null, t: T = en) {
+  if (!r || !r.ratings) return r?.delivered ? t("{n} critiques, not rated yet", { n: r.delivered }) : t("New teacher");
+  return t(r.ratings > 1 ? "★ {avg} from {n} ratings" : "★ {avg} from {n} rating", { avg: r.average ?? 0, n: r.ratings });
 }

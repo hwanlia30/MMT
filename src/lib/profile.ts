@@ -1,4 +1,5 @@
 // Teacher profile details and critique-time figures.
+import { en, type T } from "@/lib/i18n/translate";
 
 // Languages a teacher can critique in. Keep in step with languages_known in
 // supabase/migrations/20261227100000_teacher_profiles.sql.
@@ -35,25 +36,29 @@ export type TeacherStats = {
   count_15: number;
 };
 
-export function joinedText(iso: string) {
-  return `Joined ${new Date(iso).toLocaleDateString("en-US", { timeZone: "Asia/Seoul", month: "long", year: "numeric" })}`;
+export function joinedMonth(iso: string, t: T = en) {
+  return new Date(iso).toLocaleDateString(t.locale === "ko" ? "ko-KR" : "en-US", { timeZone: "Asia/Seoul", month: "long", year: "numeric" });
 }
 
-export const minutesText = (seconds: number) => {
+export function joinedText(iso: string, t: T = en) {
+  return t("Joined {month}", { month: joinedMonth(iso, t) });
+}
+
+export const minutesText = (seconds: number, t: T = en) => {
   const m = Math.max(1, Math.round(seconds / 60));
-  return `${m} minute${m === 1 ? "" : "s"}`;
+  return t(m === 1 ? "{n} minute" : "{n} minutes", { n: m });
 };
 
-export function hoursText(seconds: number) {
+export function hoursText(seconds: number, t: T = en) {
   const h = seconds / 3600;
-  return h < 1 ? minutesText(seconds) : `${h < 10 ? h.toFixed(1).replace(/\.0$/, "") : Math.round(h)} hours`;
+  return h < 1 ? minutesText(seconds, t) : t("{n} hours", { n: h < 10 ? h.toFixed(1).replace(/\.0$/, "") : Math.round(h) });
 }
 
 // "usually 2 days" from the median hours between assignment and delivery.
-export function turnaroundText(hours: number) {
-  if (hours < 24) return "usually within a day";
+export function turnaroundText(hours: number, t: T = en) {
+  if (hours < 24) return t("usually within a day");
   const days = Math.round(hours / 24);
-  return `usually ${days} day${days === 1 ? "" : "s"}`;
+  return t(days === 1 ? "usually {n} day" : "usually {n} days", { n: days });
 }
 
 /** Per-length averages, only for lengths with enough critiques of their own. */

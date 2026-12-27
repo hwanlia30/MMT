@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { signOut } from "@/app/(app)/login/actions";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { getT } from "@/lib/i18n/server";
 import { getCurrentUser } from "@/lib/supabase/server";
+import { LanguageSwitch } from "./LanguageSwitch";
 import { NavLink } from "./NavLink";
 
 const link = "text-zinc-600 hover:text-zinc-900";
@@ -17,7 +19,7 @@ export function SiteHeader() {
           Virtuoso Connect
         </Link>
         {/* Reads the login cookie, so it streams in after the static header. */}
-        <Suspense>
+        <Suspense fallback={<LanguageSwitch className="ml-auto" />}>
           <UserMenu />
         </Suspense>
       </nav>
@@ -49,24 +51,26 @@ const TABS = {
 
 async function UserMenu() {
   const { email, profile } = hasSupabaseEnv ? await getCurrentUser() : { email: null, profile: null };
-  if (!profile) return null;
+  const t = await getT();
+  if (!profile) return <LanguageSwitch className="ml-auto" />;
 
   return (
     <>
-      {TABS[profile.role].map((t) => (
-        <NavLink key={t.href} href={t.href} exact={"exact" in t && t.exact}>
-          {t.label}
+      {TABS[profile.role].map((tab) => (
+        <NavLink key={tab.href} href={tab.href} exact={"exact" in tab && tab.exact}>
+          {t(tab.label)}
         </NavLink>
       ))}
       <div className="ml-auto flex items-center gap-3">
+        <LanguageSwitch />
         <Link href="/account" className={link}>
           {profile.display_name || email}
           <span className="ml-2 rounded bg-zinc-100 px-2 py-0.5 text-xs">
-            {profile.role === "instructor" ? "teacher" : profile.role}
+            {t(profile.role === "instructor" ? "teacher" : profile.role)}
           </span>
         </Link>
         <form action={signOut}>
-          <button className={link}>Sign out</button>
+          <button className={link}>{t("Sign out")}</button>
         </form>
       </div>
     </>

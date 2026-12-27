@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n/client";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "motion/react";
@@ -34,15 +35,16 @@ function InstrumentArt({ art }: { art: (typeof MUSICIANS)[number]["art"] }) {
 }
 
 export function MusiciansPreview({ photos }: { photos: (string | null)[] }) {
+  const t = useT();
   return (
     <section className="mx-auto max-w-6xl px-5 py-28 sm:px-8 sm:py-36">
       <motion.div {...fadeUp} transition={{ duration: 0.7, ease: EASE }} className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.25em] text-wine">Musicians</p>
-          <h2 className="mt-4 max-w-xl font-display text-4xl font-light tracking-tight sm:text-5xl">Hear them before you choose.</h2>
+          <p className="text-xs font-medium uppercase tracking-[0.25em] text-wine">{t("Musicians")}</p>
+          <h2 className="mt-4 max-w-xl font-display text-4xl font-light tracking-tight sm:text-5xl">{t("Hear them before you choose.")}</h2>
         </div>
         <Link href="/login?next=/teachers" className="text-sm font-medium underline-offset-4 hover:underline">
-          See all musicians →
+          {t("See all musicians →")}
         </Link>
       </motion.div>
       <ul className="mt-14 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
@@ -52,13 +54,14 @@ export function MusiciansPreview({ photos }: { photos: (string | null)[] }) {
           </motion.li>
         ))}
       </ul>
-      <p className="mt-6 text-xs text-ink/40">Example profiles. Sign in to see real portfolios.</p>
+      <p className="mt-6 text-xs text-ink/40">{t("Example profiles. Sign in to see real portfolios.")}</p>
     </section>
   );
 }
 
 // Lifts, shows a play button and a moving waveform on hover (mouse) or tap (phones).
 function MusicianCard({ m, photo }: { m: (typeof MUSICIANS)[number]; photo: string | null }) {
+  const t = useT();
   const [active, setActive] = useState(false);
   return (
     <motion.div
@@ -74,7 +77,7 @@ function MusicianCard({ m, photo }: { m: (typeof MUSICIANS)[number]; photo: stri
       <div className={`relative aspect-[4/5] overflow-hidden ${m.bg}`}>
         <div className={`relative flex h-full w-full items-center justify-center transition-transform duration-700 ease-out ${active ? "scale-105" : ""}`}>
           {photo ? (
-            <Image src={photo} alt={`${m.name}, ${m.instrument}`} fill sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover" />
+            <Image src={photo} alt={`${m.name}, ${t(m.instrument)}`} fill sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover" />
           ) : (
             // Placeholder until public/musicians/musician-N.jpg exists.
             <span className={`flex h-full w-full items-center justify-center ${m.fg}`}>
@@ -97,8 +100,8 @@ function MusicianCard({ m, photo }: { m: (typeof MUSICIANS)[number]; photo: stri
       </div>
       <div className="p-4">
         <p className="font-semibold">{m.name}</p>
-        <p className="text-sm text-ink/60">{m.instrument}</p>
-        <p className="mt-1 truncate text-xs text-ink/45">{m.school}</p>
+        <p className="text-sm text-ink/60">{t(m.instrument)}</p>
+        <p className="mt-1 truncate text-xs text-ink/45">{t(m.school)}</p>
       </div>
     </motion.div>
   );

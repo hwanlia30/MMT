@@ -1,7 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { isCountry } from "@/lib/currency";
+import { getT } from "@/lib/i18n/server";
+import { COOKIE_MAX_AGE, COUNTRY_COOKIE } from "@/lib/i18n/config";
 import { PRICE_TIERS, priceProblem } from "@/lib/pricing";
 import { CRITIQUE_LANGUAGES, MAX_EDUCATION, safeLink } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
@@ -13,7 +17,13 @@ export async function updateProfile(formData: FormData) {
   const userId = data?.claims.sub;
   if (!userId) return;
   const role = String(formData.get("role"));
-  const patch: Record<string, unknown> = { display_name: String(formData.get("display_name") ?? "").trim() || null };
+  const country = String(formData.get("country") ?? "");
+  const patch: Record<string, unknown> = {
+    display_name: String(formData.get("display_name") ?? "").trim() || null,
+    country: isCountry(country) ? country : null,
+  };
+  // Also remember it in the browser (used before sign-in and as a fallback).
+  if (isCountry(country)) (await cookies()).set(COUNTRY_COOKIE, country, { path: "/", maxAge: COOKIE_MAX_AGE, sameSite: "lax" });
   if (role === "instructor") {
     patch.instrument_ids = formData.getAll("instrument_ids").map(Number).filter(Number.isInteger);
     patch.background = String(formData.get("background") ?? "").trim() || null;
@@ -43,10 +53,11 @@ export async function savePrices(formData: FormData) {
   const userId = data?.claims.sub;
   if (!userId) redirect("/login");
   const row: Record<string, number | string> = { instructor_id: userId, updated_at: new Date().toISOString() };
+  const tr = await getT();
   for (const t of PRICE_TIERS) {
     const won = Number(formData.get(t.field));
     const problem = priceProblem(won, t.minutes);
-    if (problem) redirect(`/account?error=${encodeURIComponent(`Up to ${t.minutes} minutes: ${problem}`)}`);
+    if (problem) redirect(`/account?error=${encodeURIComponent(tr("Up to {n} minutes: {problem}", { n: t.minutes, problem: priceProblem(won, t.minutes, tr)! }))}`);
     row[t.field] = won;
   }
   const { error } = await supabase.from("teacher_prices").upsert(row, { onConflict: "instructor_id" });

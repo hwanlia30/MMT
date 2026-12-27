@@ -1,8 +1,12 @@
 import Link from "next/link";
+import { getT } from "@/lib/i18n/server";
 import { Suspense } from "react";
 import { ReportButton } from "@/components/ReportButton";
 import { SetupNotice } from "@/components/SetupNotice";
+import { MachineText } from "@/components/MachineText";
 import { PriceList } from "@/components/pricing/PriceList";
+import { getFx } from "@/lib/currency-server";
+import { translateTexts } from "@/lib/machine-translate";
 import { TeacherFacts } from "@/components/teacher/TeacherFacts";
 import type { TeacherStats } from "@/lib/profile";
 import { formatDuration } from "@/lib/critiques";
@@ -13,11 +17,12 @@ import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { loadTeachers, ratingText } from "@/lib/teachers";
 
-export default function TeacherPage({ params }: PageProps<"/teachers/[id]">) {
+export default async function TeacherPage({ params }: PageProps<"/teachers/[id]">) {
+  const t = await getT();
   return (
     <div className="space-y-6">
       {hasSupabaseEnv ? (
-        <Suspense fallback={<p className="text-sm text-zinc-600">Loading…</p>}>
+        <Suspense fallback={<p className="text-sm text-zinc-600">{t("Loading…")}</p>}>
           <Teacher params={params} />
         </Suspense>
       ) : (
@@ -28,6 +33,7 @@ export default function TeacherPage({ params }: PageProps<"/teachers/[id]">) {
 }
 
 async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) {
+  const t = await getT();
   const { id } = await params;
   const { profile } = await getCurrentUser();
   const supabase = await createClient();
@@ -51,27 +57,33 @@ async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) 
     supabase.from("teacher_links").select("id, title, url").eq("instructor_id", id).order("created_at"),
   ]);
   const stats = ((statRows ?? []) as TeacherStats[])[0] ?? null;
-  const t = teachers[0];
+  // The teacher's own words in the reader's language (DeepL), and prices in
+  // the reader's currency.
+  const [translations, fx] = await Promise.all([
+    translateTexts(teachers[0] ? [teachers[0].background, teachers[0].sample_critique, teachers[0].ensembles] : [], t.locale),
+    getFx(),
+  ]);
+  const tc = teachers[0];
   const busy = upcoming(busyRows ?? [], today);
   const until = busyUntil(busy, today);
-  if (!t) {
+  if (!tc) {
     return (
       <p className="text-sm text-zinc-600">
-        This teacher isn&apos;t available.{" "}
+        {t("This teacher isn't available.")}{" "}
         <Link href="/teachers" className="underline">
-          All musicians
+          {t("All musicians")}
         </Link>
       </p>
     );
   }
 
-  const name = t.display_name ?? "Teacher";
-  const requestHref = `/critiques/new?instructor=${t.id}${t.instrument_ids[0] ? `&instrument=${t.instrument_ids[0]}` : ""}`;
+  const name = tc.display_name ?? t("Teacher");
+  const requestHref = `/critiques/new?instructor=${tc.id}${tc.instrument_ids[0] ? `&instrument=${tc.instrument_ids[0]}` : ""}`;
 
   return (
     <>
       <Link href="/teachers" className="text-sm text-zinc-600 hover:underline">
-        ← Musicians
+        ← {t("Musicians")}
       </Link>
       <div className="flex flex-col gap-5 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:flex-row sm:items-center">
         <span className="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-zinc-900 text-3xl font-bold text-amber-300">
@@ -81,24 +93,24 @@ async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) 
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-3xl font-extrabold tracking-tight">{name}</h1>
             <span className={`rounded-full px-3 py-1 text-xs font-semibold ${until ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>
-              {until ? `Busy until ${formatDay(until)}` : "Taking critiques now"}
+              {until ? t("Busy until {day}", { day: formatDay(until, t.locale) }) : t("Taking critiques now")}
             </span>
           </div>
           <p className="text-sm text-zinc-600">
-            {t.instrumentNames.join(", ") || "Instruments not set yet"} · {ratingText(t.rating)} ·{" "}
-            {(videos ?? []).length} performance{(videos ?? []).length === 1 ? "" : "s"}
+            {tc.instrumentNames.map((n) => t(n)).join(", ") || t("Instruments not set yet")} · {ratingText(tc.rating, t)} ·{" "}
+            {t((videos ?? []).length === 1 ? "{n} performance" : "{n} performances", { n: (videos ?? []).length })}
           </p>
         </div>
-        {profile?.role === "student" && t.prices && (
+        {profile?.role === "student" && tc.prices && (
           <div className="space-y-1 text-center">
             <Link
               href={requestHref}
               className="btn-press inline-block rounded-md bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-700"
             >
-              Request a critique
+              {t("Request a critique")}
             </Link>
             <p className="max-w-56 text-xs text-zinc-500">
-              Like their critique? Keep learning with {name} for {KEEP_LEARNING_CRITIQUES} critiques&apos; price.
+              {t("Like their critique? Keep learning with {name} for {n} critiques' price.", { name, n: KEEP_LEARNING_CRITIQUES })}
             </p>
           </div>
         )}
@@ -106,29 +118,30 @@ async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) 
 
       <TeacherFacts
         name={name}
-        joinedAt={t.created_at}
+        joinedAt={tc.created_at}
         stats={stats}
-        education={t.education}
-        teachingYears={t.teaching_years}
-        ensembles={t.ensembles}
-        languages={t.languages}
+        education={tc.education}
+        teachingYears={tc.teaching_years}
+        ensembles={tc.ensembles}
+        ensemblesTranslated={tc.ensembles ? translations[tc.ensembles] : undefined}
+        languages={tc.languages}
         links={links ?? []}
       />
 
       <section className="space-y-2">
-        <h2 className="text-lg font-bold">Prices</h2>
-        <PriceList prices={t.prices} />
-        <p className="text-xs text-zinc-500">The price is chosen from your recording&apos;s length. 1 token = ₩100.</p>
+        <h2 className="text-lg font-bold">{t("Prices")}</h2>
+        <PriceList prices={tc.prices} fx={fx} />
+        <p className="text-xs text-zinc-500">{t("The price is chosen from your recording's length. 1 token = ₩100.")}</p>
       </section>
 
       {busy.length > 0 && (
         <section className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-5">
-          <h2 className="text-lg font-bold">Upcoming busy dates</h2>
-          <p className="text-xs text-zinc-500">{name} can&apos;t take new critiques on these days.</p>
+          <h2 className="text-lg font-bold">{t("Upcoming busy dates")}</h2>
+          <p className="text-xs text-zinc-500">{t("{name} can't take new critiques on these days.", { name })}</p>
           <ul className="space-y-1 text-sm text-zinc-800">
             {busy.map((r) => (
               <li key={r.id}>
-                {formatRange(r)}
+                {formatRange(r, t.locale)}
                 {r.note && <span className="text-zinc-600"> · {r.note}</span>}
               </li>
             ))}
@@ -137,9 +150,9 @@ async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) 
       )}
 
       <section className="space-y-3">
-        <h2 className="text-lg font-bold">Performances</h2>
+        <h2 className="text-lg font-bold">{t("Performances")}</h2>
         {(videos ?? []).length === 0 ? (
-          <p className="text-sm text-zinc-600">No performances yet.</p>
+          <p className="text-sm text-zinc-600">{t("No performances yet.")}</p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {(videos ?? []).map((v) => (
@@ -159,15 +172,23 @@ async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) 
         )}
       </section>
       <section className="space-y-2 rounded-xl border border-zinc-200 bg-white p-5">
-        <h2 className="text-lg font-bold">How {name} teaches</h2>
-        <p className="text-xs text-zinc-500">A sample critique, to show how this teacher gives feedback.</p>
-        <p className="whitespace-pre-wrap text-sm text-zinc-800">{t.sample_critique || "Not added yet."}</p>
+        <h2 className="text-lg font-bold">{t("How {name} teaches", { name })}</h2>
+        <p className="text-xs text-zinc-500">{t("A sample critique, to show how this teacher gives feedback.")}</p>
+        {tc.sample_critique ? (
+          <MachineText text={tc.sample_critique} translated={translations[tc.sample_critique]} className="whitespace-pre-wrap text-sm text-zinc-800" />
+        ) : (
+          <p className="text-sm text-zinc-500">{t("Not added yet.")}</p>
+        )}
       </section>
       <section className="space-y-2 rounded-xl border border-zinc-200 bg-white p-5">
-        <h2 className="text-lg font-bold">Background</h2>
-        <p className="whitespace-pre-wrap text-sm text-zinc-800">{t.background || "Not added yet."}</p>
+        <h2 className="text-lg font-bold">{t("Background")}</h2>
+        {tc.background ? (
+          <MachineText text={tc.background} translated={translations[tc.background]} className="whitespace-pre-wrap text-sm text-zinc-800" />
+        ) : (
+          <p className="text-sm text-zinc-500">{t("Not added yet.")}</p>
+        )}
       </section>
-      {profile && profile.id !== t.id && <ReportButton target="instructor" id={t.id} label="Report this teacher" />}
+      {profile && profile.id !== tc.id && <ReportButton target="instructor" id={tc.id} label={t("Report this teacher")} />}
     </>
   );
 }

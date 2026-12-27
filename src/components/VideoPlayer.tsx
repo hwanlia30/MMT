@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n/client";
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { formatMs } from "@/lib/segments";
 
@@ -42,6 +43,7 @@ export function VideoPlayer({
   onError?: () => void;
   className?: string;
 }) {
+  const t = useT();
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [nowMs, setNowMs] = useState(0);
@@ -152,22 +154,22 @@ export function VideoPlayer({
       />
       <div className="flex flex-wrap items-center gap-1 bg-zinc-100 px-2 py-1.5 text-zinc-800">
         <button type="button" className={`${button} w-16 font-medium`} onClick={toggle}>
-          {playing ? "Pause" : "Play"}
+          {playing ? t("Pause") : t("Play")}
         </button>
-        <button type="button" className={button} onClick={() => seek(nowMs - 5000)} title="Back 5 s">
+        <button type="button" className={button} onClick={() => seek(nowMs - 5000)} title={t("Back 5 s")}>
           −5s
         </button>
-        <button type="button" className={button} onClick={() => seek(nowMs + 5000)} title="Forward 5 s">
+        <button type="button" className={button} onClick={() => seek(nowMs + 5000)} title={t("Forward 5 s")}>
           +5s
         </button>
-        <button type="button" className={button} onClick={() => step(-1)} title="Previous frame">
-          ◂ frame
+        <button type="button" className={button} onClick={() => step(-1)} title={t("Previous frame")}>
+          ◂ {t("frame")}
         </button>
-        <button type="button" className={button} onClick={() => step(1)} title="Next frame">
-          frame ▸
+        <button type="button" className={button} onClick={() => step(1)} title={t("Next frame")}>
+          {t("frame")} ▸
         </button>
         <label className="ml-1 flex items-center gap-1 text-sm">
-          Speed
+          {t("Speed")}
           <select
             value={speed}
             onChange={(e) => setSpeed(Number(e.target.value))}

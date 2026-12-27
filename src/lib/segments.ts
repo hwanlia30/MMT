@@ -1,3 +1,4 @@
+import { en, type T } from "@/lib/i18n/translate";
 // What a critique segment is, shared by the instructor Studio and the
 // student viewer. Times are milliseconds on the original video.
 
@@ -106,15 +107,15 @@ export function assignLanes(segments: Segment[]) {
 }
 
 // Problems that block submitting, shown to the instructor.
-export function critiqueProblems(segments: Segment[], summary: string) {
+export function critiqueProblems(segments: Segment[], summary: string, t: T = en) {
   const problems: string[] = [];
   if (segments.length < MIN_SEGMENTS) {
-    problems.push(`Add at least ${MIN_SEGMENTS} segments (you have ${segments.length}).`);
+    problems.push(t("Add at least {min} segments (you have {n}).", { min: MIN_SEGMENTS, n: segments.length }));
   }
   const incomplete = segments.filter((s) => !s.tag || !s.comment.trim()).length;
-  if (incomplete) problems.push(`${incomplete} segment(s) still need a focus tag and a comment.`);
+  if (incomplete) problems.push(t("{n} segment(s) still need a focus tag and a comment.", { n: incomplete }));
   if (summary.trim().length < MIN_SUMMARY_CHARS) {
-    problems.push(`The overall summary needs at least ${MIN_SUMMARY_CHARS} characters.`);
+    problems.push(t("The overall summary needs at least {n} characters.", { n: MIN_SUMMARY_CHARS }));
   }
   return problems;
 }

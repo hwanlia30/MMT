@@ -1,42 +1,43 @@
 import Image from "next/image";
+import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { SiteHeader } from "@/components/SiteHeader";
 import { TeacherDashboard } from "@/components/teacher/TeacherDashboard";
 import { SetupNotice } from "@/components/SetupNotice";
-import { KEEP_LEARNING_CRITIQUES, PRICE_TIERS, tokensFor } from "@/lib/pricing";
+import { KEEP_LEARNING_CRITIQUES, PRICE_TIERS, tokenText, tokensFor } from "@/lib/pricing";
+import type { T } from "@/lib/i18n/translate";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient, getCurrentUser, type Profile } from "@/lib/supabase/server";
 
-const tokens = (n: number) => `${n.toLocaleString("en-US")} token${n === 1 ? "" : "s"}`;
 
 // The three ways to use VirtuosoConnect. Looking is free; a critique and
 // keeping a teacher use tokens. There is no free trial.
-const plans = [
+const plans = (t: T) => [
   {
-    name: "Free",
-    price: "Free",
-    title: "Look at portfolios",
-    text: "Watch musicians play, read how they teach in their sample critiques, and find someone whose playing you love.",
+    name: t("Free"),
+    price: t("Free"),
+    title: t("Look at portfolios"),
+    text: t("Watch musicians play, read how they teach in their sample critiques, and find someone whose playing you love."),
     href: "/teachers",
-    cta: "Browse musicians",
+    cta: t("Browse musicians"),
   },
   {
-    name: "Critique",
-    price: `From ${tokens(tokensFor(PRICE_TIERS[0].min))}`,
-    title: "Get a critique",
-    text: "Send one recording to the musician you choose. Their feedback is pinned to the exact passages, within 5 business days.",
+    name: t("Critique"),
+    price: t("From {tokens}", { tokens: tokenText(tokensFor(PRICE_TIERS[0].min), t) }),
+    title: t("Get a critique"),
+    text: t("Send one recording to the musician you choose. Their feedback is pinned to the exact passages, within 5 business days."),
     href: "/critiques/new",
-    cta: "Send a recording",
+    cta: t("Send a recording"),
   },
   {
-    name: "Keep learning",
-    price: `${KEEP_LEARNING_CRITIQUES} critiques' price`,
-    title: "Keep learning with one teacher",
-    text: "After their critique, tell us if the teacher is right for you. Keep them, or try someone else with a new critique.",
+    name: t("Keep learning"),
+    price: t("{n} critiques' price", { n: KEEP_LEARNING_CRITIQUES }),
+    title: t("Keep learning with one teacher"),
+    text: t("After their critique, tell us if the teacher is right for you. Keep them, or try someone else with a new critique."),
     href: "/critiques",
-    cta: "See my critiques",
+    cta: t("See my critiques"),
   },
 ];
 
@@ -70,6 +71,7 @@ async function HomeFor({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
 }
 
 async function HomeScreen({ profile }: { profile: Profile }) {
+  const t = await getT();
 
   const supabase = await createClient();
   const { data: balance } = profile.role === "student" ? await supabase.rpc("credit_balance") : { data: null };
@@ -80,20 +82,18 @@ async function HomeScreen({ profile }: { profile: Profile }) {
         <Image src="/logo.svg" alt="" width={64} height={64} unoptimized />
         <div className="space-y-1">
           <h1 className="text-3xl font-extrabold tracking-tight">
-            Welcome{profile.display_name ? `, ${profile.display_name}` : ""}
+            {profile.display_name ? t("Welcome, {name}", { name: profile.display_name }) : t("Welcome")}
           </h1>
           <p className="text-zinc-600">
             {profile.role === "student"
-              ? `You have ${tokens(balance ?? 0)}.`
-              : profile.role === "instructor"
-                ? "Your critique requests and library uploads are under My critiques and Library."
-                : "Manage the pilot from the Admin page."}
+              ? t("You have {tokens}.", { tokens: tokenText(balance ?? 0, t) })
+              : t("Manage the pilot from the Admin page.")}
           </p>
         </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        {plans.map((p) => (
+        {plans(t).map((p) => (
           <Link
             key={p.name}
             href={p.href}
@@ -111,7 +111,7 @@ async function HomeScreen({ profile }: { profile: Profile }) {
       </div>
 
       <p className="text-sm text-zinc-500">
-        Anonymous by default: teachers see a student code, never your name, unless you keep learning with them.
+        {t("Anonymous by default: teachers see a student code, never your name, unless you keep learning with them.")}
       </p>
     </div>
   );

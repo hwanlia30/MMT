@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getT } from "@/lib/i18n/server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SetupNotice } from "@/components/SetupNotice";
@@ -16,12 +17,13 @@ import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { Studio } from "./Studio";
 
-export default function StudioPage({ params }: PageProps<"/critiques/[id]/studio">) {
+export default async function StudioPage({ params }: PageProps<"/critiques/[id]/studio">) {
+  const t = await getT();
   // Wider than the normal page column: the Studio needs room for video + panels.
   return (
     <div className="relative left-1/2 w-[min(100vw-2rem,1440px)] -translate-x-1/2 space-y-4">
       {hasSupabaseEnv ? (
-        <Suspense fallback={<p className="text-sm text-zinc-600">Loading the Studio…</p>}>
+        <Suspense fallback={<p className="text-sm text-zinc-600">{t("Loading the Studio…")}</p>}>
           <StudioLoader params={params} />
         </Suspense>
       ) : (
@@ -56,6 +58,7 @@ async function loadRequest(supabase: Awaited<ReturnType<typeof createClient>>, i
 }
 
 async function StudioLoader({ params }: Pick<PageProps<"/critiques/[id]/studio">, "params">) {
+  const t = await getT();
   const { id } = await params;
   const { profile } = await getCurrentUser();
   if (!profile) redirect("/login");
@@ -80,9 +83,9 @@ async function StudioLoader({ params }: Pick<PageProps<"/critiques/[id]/studio">
   if (!request || request.status === "cancelled") {
     return (
       <p className="text-sm text-zinc-600">
-        This critique isn&apos;t assigned to you.{" "}
+        {t("This critique isn't assigned to you.")}{" "}
         <Link href="/critiques" className="underline">
-          Back to the queue
+          {t("Back to the queue")}
         </Link>
       </p>
     );
@@ -98,7 +101,7 @@ async function StudioLoader({ params }: Pick<PageProps<"/critiques/[id]/studio">
       : Promise.resolve({ data: null }),
     demoPaths.length ? supabase.storage.from("demos").createSignedUrls(demoPaths, 3600) : Promise.resolve({ data: [] }),
   ]);
-  if (!video.data) return <p className="text-sm text-red-700">Could not load the student&apos;s video.</p>;
+  if (!video.data) return <p className="text-sm text-red-700">{t("Could not load the student's video.")}</p>;
 
   const readOnly = critique?.status === "delivered" || !mine;
 
@@ -107,35 +110,34 @@ async function StudioLoader({ params }: Pick<PageProps<"/critiques/[id]/studio">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <Link href="/critiques" className="text-sm text-zinc-600 hover:underline">
-            ← Requests
+            ← {t("Requests")}
           </Link>
           <h1 className="text-xl font-semibold tracking-tight">
-            {studentLabel(request)} · {instructorPieceLabel(request)}
+            {studentLabel(request, t)} · {instructorPieceLabel(request)}
           </h1>
           <p className="text-sm text-zinc-600">
-            {KIND_LABELS[request.kind]} · {request.instrument} · {formatDuration(request.duration_seconds)} ·{" "}
-            {goalLabel(request.goal)}
+            {t(KIND_LABELS[request.kind] ?? request.kind)} · {t(request.instrument)} · {formatDuration(request.duration_seconds)} ·{" "}
+            {goalLabel(request.goal, t)}
             {request.target_schools && ` (${request.target_schools})`}
             {request.audition_date && `, ${request.audition_date}`}
-            {request.due_at && ` · due ${formatKst(request.due_at)}`}
+            {request.due_at && ` · ${t("Due {date}", { date: formatKst(request.due_at, t.locale) })}`}
           </p>
         </div>
         <div className="text-right text-sm">
-          <div className="text-zinc-600">Student asked to focus on</div>
-          <div className="font-medium">{request.focus_tags.map(focusLabel).join(", ")}</div>
-          {mine && <ReportButton target="student" id={request.request_id} label="Report a problem with this request" />}
+          <div className="text-zinc-600">{t("Student asked to focus on")}</div>
+          <div className="font-medium">{request.focus_tags.map((f) => focusLabel(f, t)).join(", ")}</div>
+          {mine && <ReportButton target="student" id={request.request_id} label={t("Report a problem with this request")} />}
         </div>
       </div>
       <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-950">
-        <span className="font-medium">The student&apos;s request (answer this first):</span> {request.special_request}
+        <span className="font-medium">{t("The student's request (answer this first):")}</span> {request.special_request}
       </p>
       {request.is_anonymous && (
         <p className="text-xs text-zinc-500">
-          Sent anonymously. Please don&apos;t try to identify the student, and never encourage them to leave their
-          main teacher.
+          {t("Sent anonymously. Please don't try to identify the student, and never encourage them to leave their main teacher.")}
         </p>
       )}
-      <p className="text-xs text-zinc-500 xl:hidden">The Studio works best on a computer with a wide screen.</p>
+      <p className="text-xs text-zinc-500 xl:hidden">{t("The Studio works best on a computer with a wide screen.")}</p>
       <Studio
         requestId={id}
         userId={profile.id}

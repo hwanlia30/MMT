@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n/client";
 import { useRef, useState, type RefObject } from "react";
 import type { VideoPlayerHandle } from "@/components/VideoPlayer";
 import { FOCUS_TAGS, VIDEO_TYPES } from "@/lib/critiques";
@@ -35,6 +36,7 @@ export function SegmentEditor({
   onDemoUploaded: (path: string, localUrl: string) => void;
   onDelete: () => void;
 }) {
+  const t = useT();
   const demo = useRef<HTMLVideoElement>(null);
   const [upload, setUpload] = useState<{ progress: number } | null>(null);
   const [error, setError] = useState("");
@@ -51,13 +53,13 @@ export function SegmentEditor({
   async function pickDemo(file: File | undefined) {
     setError("");
     if (!file) return;
-    if (!VIDEO_TYPES.includes(file.type)) return setError("The demo must be an MP4 or MOV file.");
-    if (file.size > MAX_DEMO_BYTES) return setError("The demo must be 500 MB or smaller.");
+    if (!VIDEO_TYPES.includes(file.type)) return setError(t("The demo must be an MP4 or MOV file."));
+    if (file.size > MAX_DEMO_BYTES) return setError(t("The demo must be 500 MB or smaller."));
     try {
       const seconds = await readVideoDuration(file);
-      if (seconds > MAX_DEMO_SECONDS) return setError("The demo can be at most 2 minutes long.");
+      if (seconds > MAX_DEMO_SECONDS) return setError(t("The demo can be at most 2 minutes long."));
     } catch (e) {
-      return setError((e as Error).message);
+      return setError(t((e as Error).message));
     }
     const ext = file.type === "video/quicktime" ? "mov" : "mp4";
     setUpload({ progress: 0 });
@@ -67,7 +69,7 @@ export function SegmentEditor({
       ).done;
       onDemoUploaded(path, URL.createObjectURL(file));
     } catch (e) {
-      setError(`Upload stopped: ${(e as Error).message}. Choose the file again to continue.`);
+      setError(t("Upload stopped: {error}. Choose the file again to continue.", { error: (e as Error).message }));
     }
     setUpload(null);
   }
@@ -106,17 +108,17 @@ export function SegmentEditor({
     <div className="space-y-4">
       <div className="space-y-1.5 text-sm">
         <div className="flex items-center justify-between">
-          <span className="font-medium">{point ? "Point marker" : "Segment"}</span>
+          <span className="font-medium">{point ? t("Point marker") : t("Segment")}</span>
           {!readOnly && (
             <button type="button" onClick={onDelete} className="text-xs text-red-700 hover:underline">
-              Delete segment
+              {t("Delete segment")}
             </button>
           )}
         </div>
         {(["inMs", "outMs"] as const).map((edge) =>
           point && edge === "outMs" ? null : (
             <div key={edge} className="flex items-center gap-1.5">
-              <span className="w-10 text-xs text-zinc-500">{point ? "At" : edge === "inMs" ? "Start" : "End"}</span>
+              <span className="w-10 text-xs text-zinc-500">{point ? t("At") : edge === "inMs" ? t("Start") : t("End")}</span>
               <span className="w-16 font-mono text-sm tabular-nums">{formatMs(segment[edge])}</span>
               {!readOnly && (
                 <>
@@ -127,7 +129,7 @@ export function SegmentEditor({
                     +0.1s
                   </button>
                   <button type="button" className={small} onClick={() => setToPlayhead(edge)}>
-                    Set to playhead
+                    {t("Set to playhead")}
                   </button>
                 </>
               )}
@@ -138,7 +140,7 @@ export function SegmentEditor({
 
       <fieldset className="space-y-1.5">
         <legend className="text-sm font-medium">
-          Focus tag <span className="text-red-700">*</span>
+          {t("Focus tag")} <span className="text-red-700">*</span>
         </legend>
         <div className="flex flex-wrap gap-1.5">
           {FOCUS_TAGS.map(([value, label]) => (
@@ -152,7 +154,7 @@ export function SegmentEditor({
               }`}
               style={segment.tag === value ? { background: TAG_COLORS[value] } : undefined}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
@@ -160,7 +162,7 @@ export function SegmentEditor({
 
       <label className="block space-y-1 text-sm">
         <span className="font-medium">
-          Comment <span className="text-red-700">*</span>
+          {t("Comment")} <span className="text-red-700">*</span>
         </span>
         <textarea
           rows={5}
@@ -168,7 +170,7 @@ export function SegmentEditor({
           value={segment.comment}
           readOnly={readOnly}
           onChange={(e) => onChange({ comment: e.target.value })}
-          placeholder="What to fix and how, e.g. m. 24–28: the shift to 5th position lands flat; slide on the 2nd finger and listen for the open A."
+          placeholder={t("What to fix and how, e.g. m. 24–28: the shift to 5th position lands flat; slide on the 2nd finger and listen for the open A.")}
           className="w-full rounded-md border border-zinc-300 bg-white px-2.5 py-2 text-sm"
         />
         <span className="block text-right text-xs text-zinc-500">
@@ -177,30 +179,30 @@ export function SegmentEditor({
       </label>
 
       <div className="space-y-2 text-sm">
-        <span className="font-medium">Demo clip (optional)</span>
+        <span className="font-medium">{t("Demo clip (optional)")}</span>
         {demoUrl ? (
           <>
             <video ref={demo} src={demoUrl} controls playsInline className="aspect-video w-full rounded-md bg-black" />
             <div className="flex flex-wrap gap-2">
               <button type="button" className={small} onClick={playBoth}>
-                ▶ Play both
+                ▶ {t("Play both")}
               </button>
               <button type="button" className={small} onClick={playInTurn}>
-                ▶ Student, then demo
+                ▶ {t("Student, then demo")}
               </button>
               {!readOnly && (
                 <button type="button" className={`${small} text-red-700`} onClick={() => onChange({ demoPath: null })}>
-                  Remove demo
+                  {t("Remove demo")}
                 </button>
               )}
             </div>
           </>
         ) : readOnly ? (
-          <p className="text-xs text-zinc-500">No demo for this segment.</p>
+          <p className="text-xs text-zinc-500">{t("No demo for this segment.")}</p>
         ) : upload ? (
           <div>
             <div className="flex justify-between text-xs">
-              <span>Uploading demo…</span>
+              <span>{t("Uploading demo…")}</span>
               <span>{Math.round(upload.progress * 100)}%</span>
             </div>
             <div className="mt-1 h-2 rounded bg-zinc-100">
@@ -212,7 +214,7 @@ export function SegmentEditor({
             <input
               type="file"
               accept="video/mp4,video/quicktime"
-              aria-label="Demo clip"
+              aria-label={t("Demo clip")}
               onChange={(e) => pickDemo(e.target.files?.[0])}
               className="block text-xs"
             />

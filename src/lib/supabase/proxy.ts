@@ -1,12 +1,29 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { COOKIE_MAX_AGE, COUNTRY_COOKIE, LANG_COOKIE, browserCountry, pickLocale } from "@/lib/i18n/config";
 import { hasSupabaseEnv, supabaseKey, supabaseUrl } from "./env";
+
+// On the first visit, take the language and country from the browser and
+// remember them. Set on the request too, so this first page already uses them.
+function firstVisitCookies(request: NextRequest) {
+  const accept = request.headers.get("accept-language");
+  const add: [string, string][] = [];
+  if (!request.cookies.has(LANG_COOKIE)) add.push([LANG_COOKIE, pickLocale(accept)]);
+  const country = browserCountry(accept);
+  if (!request.cookies.has(COUNTRY_COOKIE) && country) add.push([COUNTRY_COOKIE, country]);
+  add.forEach(([name, value]) => request.cookies.set(name, value));
+  return (response: NextResponse) => {
+    add.forEach(([name, value]) => response.cookies.set(name, value, { path: "/", maxAge: COOKIE_MAX_AGE, sameSite: "lax" }));
+    return response;
+  };
+}
 
 // Refreshes the auth session cookie on every request so Server Components
 // always see a valid login.
 export async function updateSession(request: NextRequest) {
+  const remember = firstVisitCookies(request);
   let response = NextResponse.next({ request });
-  if (!hasSupabaseEnv) return response;
+  if (!hasSupabaseEnv) return remember(response);
 
   const supabase = createServerClient(supabaseUrl, supabaseKey, {
     cookies: {
@@ -36,10 +53,10 @@ export async function updateSession(request: NextRequest) {
     const redirect = NextResponse.redirect(url);
     // Keep any refreshed auth cookies.
     response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
-    return redirect;
+    return remember(redirect);
   }
 
-  return response;
+  return remember(response);
 }
 
 const PUBLIC_PREFIXES = ["/login", "/signup", "/forgot-password", "/reset-password", "/auth", "/privacy"];

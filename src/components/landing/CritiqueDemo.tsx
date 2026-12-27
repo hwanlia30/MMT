@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n/client";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll, useTransform } from "motion/react";
 import { useRef, useState } from "react";
 import { Staff, Violin } from "./Art";
@@ -21,6 +22,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 // (and comment cards) are clickable: the playhead jumps there and that
 // comment is highlighted.
 export function CritiqueDemo({ still }: { still: string | null }) {
+  const t = useT();
   const ref = useRef<HTMLElement>(null);
   const reduce = useReduceMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
@@ -52,20 +54,20 @@ export function CritiqueDemo({ still }: { still: string | null }) {
       <div className={`${reduce ? "" : "sticky top-0 min-h-[100svh]"} flex items-center`}>
         <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-5 py-24 sm:px-8 lg:grid-cols-[1.4fr_1fr]">
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.25em] text-rosin">A critique, moment by moment</p>
-            <h2 className="mt-4 font-display text-3xl font-light tracking-tight sm:text-5xl">Feedback where it happens.</h2>
+            <p className="text-xs font-medium uppercase tracking-[0.25em] text-rosin">{t("A critique, moment by moment")}</p>
+            <h2 className="mt-4 font-display text-3xl font-light tracking-tight sm:text-5xl">{t("Feedback where it happens.")}</h2>
 
             {/* Mock player (demo data) */}
             <div className="mt-10 overflow-hidden rounded-2xl border border-cream/15 bg-[#24130f] shadow-2xl shadow-black/30">
               <div className="relative aspect-video">
                 {still ? (
                   // eslint-disable-next-line @next/next/no-img-element -- optional local still
-                  <img src={still} alt="A student playing" className="absolute inset-0 h-full w-full object-cover opacity-80" />
+                  <img src={still} alt={t("A student playing")} className="absolute inset-0 h-full w-full object-cover opacity-80" />
                 ) : (
                   <PracticeRoom />
                 )}
                 <div className="absolute left-4 top-4 rounded-full bg-ink/60 px-3 py-1 text-xs text-paper/80 backdrop-blur">
-                  Student S-4F2A · Violin · Bach, Partita No. 2
+                  {t("Student S-4F2A · Violin · Bach, Partita No. 2")}
                 </div>
               </div>
               <div className="space-y-3 px-4 pb-4 pt-4">
@@ -81,7 +83,7 @@ export function CritiqueDemo({ still }: { still: string | null }) {
                         <motion.button
                           type="button"
                           onClick={() => select(c.at)}
-                          aria-label={`Jump to ${clock(c.at)}, ${c.tag}`}
+                          aria-label={t("Jump to {time}, {tag}", { time: clock(c.at), tag: t(c.tag) })}
                           aria-pressed={selected === c.at}
                           initial={{ scale: 0, opacity: 0 }}
                           animate={{ scale: selected === c.at ? 1.35 : 1, opacity: 1 }}
@@ -104,7 +106,7 @@ export function CritiqueDemo({ still }: { still: string | null }) {
                 </div>
                 <div className="flex justify-between font-mono text-xs text-paper/50">
                   <span>{clock(now)}</span>
-                  <span>{shown.length > 0 ? "Click a marker to jump" : ""}</span>
+                  <span>{shown.length > 0 ? t("Click a marker to jump") : ""}</span>
                   <span>{clock(LENGTH)}</span>
                 </div>
               </div>
@@ -112,7 +114,7 @@ export function CritiqueDemo({ still }: { still: string | null }) {
           </div>
 
           {/* Teacher comments (demo data) */}
-          <ul className="space-y-3 lg:pt-28" aria-label="Teacher comments">
+          <ul className="space-y-3 lg:pt-28" aria-label={t("Teacher comments")}>
             <AnimatePresence initial={false}>
               {shown.map((c) => (
                 <motion.li
@@ -132,14 +134,14 @@ export function CritiqueDemo({ still }: { still: string | null }) {
                     }`}
                   >
                     <span className="block font-mono text-xs text-wine">
-                      {clock(c.at)} · {c.tag}
+                      {clock(c.at)} · {t(c.tag)}
                     </span>
-                    <span className="mt-2 block font-medium">{c.text}</span>
+                    <span className="mt-2 block font-medium">{t(c.text)}</span>
                   </button>
                 </motion.li>
               ))}
             </AnimatePresence>
-            {shown.length === 0 && <li className="text-sm text-cream/50">Scroll to play the recording.</li>}
+            {shown.length === 0 && <li className="text-sm text-cream/50">{t("Scroll to play the recording.")}</li>}
           </ul>
         </div>
       </div>

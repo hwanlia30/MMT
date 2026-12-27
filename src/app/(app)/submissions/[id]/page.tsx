@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { getT } from "@/lib/i18n/server";
+import { translateTexts } from "@/lib/machine-translate";
 import { MIN_CRITIQUES_FOR_STATS } from "@/lib/profile";
 import { KEEP_LEARNING_CRITIQUES, lengthFor, priceFor, tokensFor, type TeacherPrices } from "@/lib/pricing";
 import { redirect } from "next/navigation";
@@ -11,11 +13,12 @@ import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { Review, type ReviewCritique } from "./Review";
 
-export default function SubmissionPage({ params, searchParams }: PageProps<"/submissions/[id]">) {
+export default async function SubmissionPage({ params, searchParams }: PageProps<"/submissions/[id]">) {
+  const t = await getT();
   return (
     <div className="relative left-1/2 w-[min(100vw-2rem,1280px)] -translate-x-1/2 space-y-6">
       {hasSupabaseEnv ? (
-        <Suspense fallback={<p className="text-sm text-zinc-600">Loading…</p>}>
+        <Suspense fallback={<p className="text-sm text-zinc-600">{t("Loading…")}</p>}>
           <Submission params={params} searchParams={searchParams} />
         </Suspense>
       ) : (
@@ -44,6 +47,7 @@ type RequestWithCritique = {
 };
 
 async function Submission({ params, searchParams }: Pick<PageProps<"/submissions/[id]">, "params" | "searchParams">) {
+  const t = await getT();
   const { id } = await params;
   const { sent } = await searchParams;
   const { profile } = await getCurrentUser();
@@ -129,7 +133,7 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
       status: r.status,
       dueAt: r.due_at,
       teacherId: r.instructor?.id ?? null,
-      teacherName: r.instructor?.display_name || (r.instructor ? "Teacher" : "Waiting for a teacher"),
+      teacherName: r.instructor?.display_name || (r.instructor ? t("Teacher") : t("Waiting for a teacher")),
       delivered: !!c,
       summary: c?.summary ?? "",
       studioSeconds:
@@ -150,39 +154,45 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
     };
   });
 
+  // The teachers' summaries and comments in the reader's language (DeepL).
+  const translations = await translateTexts(
+    critiques.flatMap((c) => [c.summary, ...c.segments.map((g) => g.comment)]),
+    t.locale,
+  );
+
   return (
     <>
       <div className="space-y-1">
         <Link href="/critiques" className="text-sm text-zinc-600 hover:underline">
-          ← My submissions
+          ← {t("My submissions")}
         </Link>
         <h1 className="text-xl font-semibold tracking-tight">{pieceLabel(s)}</h1>
         <p className="text-sm text-zinc-600">
-          {KIND_LABELS[s.kind]} · {s.instruments.name} · {goalLabel(s.goal)}
+          {t(KIND_LABELS[s.kind] ?? s.kind)} · {t(s.instruments.name)} · {goalLabel(s.goal, t)}
           {s.target_schools && ` · ${s.target_schools}`} · {formatDuration(s.duration_seconds)} ·{" "}
-          {s.focus_tags.map(focusLabel).join(", ")} · {s.is_anonymous ? "sent anonymously" : "sent with your name"}
+          {s.focus_tags.map((f) => focusLabel(f, t)).join(", ")} · {s.is_anonymous ? t("sent anonymously") : t("sent with your name")}
           {score.data && (
             <>
               {" · "}
               <a href={score.data.signedUrl} target="_blank" className="underline">
-                score
+                {t("score")}
               </a>
             </>
           )}
         </p>
         <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-950">
-          <span className="font-medium">Your request:</span> {s.special_request}
+          <span className="font-medium">{t("Your request:")}</span> {s.special_request}
         </p>
       </div>
       {sent && (
         <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">
-          Sent. Each teacher&apos;s critique appears here when it&apos;s ready (within 5 business days).
+          {t("Sent. Each teacher's critique appears here when it's ready (within 5 business days).")}
         </p>
       )}
       {video.data ? (
-        <Review videoUrl={video.data.signedUrl} critiques={critiques} tokens={balance ?? 0} instrumentId={s.instrument_id} />
+        <Review videoUrl={video.data.signedUrl} critiques={critiques} tokens={balance ?? 0} instrumentId={s.instrument_id} translations={translations} />
       ) : (
-        <p className="text-sm text-red-700">Could not load your video.</p>
+        <p className="text-sm text-red-700">{t("Could not load your video.")}</p>
       )}
     </>
   );

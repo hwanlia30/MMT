@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n/client";
 import Link from "next/link";
 import { motion, useMotionValue, useSpring } from "motion/react";
 import { DriftingStaff } from "./DriftingStaff";
@@ -12,6 +13,7 @@ import { useReduceMotion } from "./useReduceMotion";
 // Hero: wine-to-black gradient, faint staff lines, a large violin drawing and
 // two example cards. public/hero.mp4, if present, plays faintly underneath.
 export function Hero({ video, poster }: { video: string | null; poster: string | null }) {
+  const t = useT();
   const reduce = useReduceMotion();
   // Mouse position over the hero, from -0.5 to 0.5, smoothed.
   const rawX = useMotionValue(0);
@@ -46,20 +48,20 @@ export function Hero({ video, poster }: { video: string | null; poster: string |
       <div className="relative mx-auto grid min-h-[100svh] max-w-6xl items-center gap-12 px-5 pb-20 pt-32 sm:px-8 lg:grid-cols-[1.1fr_1fr] lg:pb-24">
         <div>
           <motion.p {...enter(0)} className="mb-6 text-xs font-medium uppercase tracking-[0.25em] text-rosin">
-            Critique from working musicians
+            {t("Critique from working musicians")}
           </motion.p>
           <motion.h1 {...enter(0.1)} className="max-w-3xl font-display text-5xl font-light leading-[1.05] tracking-tight sm:text-7xl">
-            Find your teacher by watching them play.
+            {t("Find your teacher by watching them play.")}
           </motion.h1>
           <motion.p {...enter(0.2)} className="mt-6 max-w-xl text-lg text-cream/75">
-            Hear them perform. Send one recording. Keep the teacher who fits.
+            {t("Hear them perform. Send one recording. Keep the teacher who fits.")}
           </motion.p>
           <motion.div {...enter(0.3)} className="mt-10">
             <Link
               href="/signup"
               className="btn-press inline-flex items-center gap-2 rounded-full bg-cream px-7 py-3.5 text-sm font-medium text-ink hover:bg-rosin"
             >
-              Get started
+              {t("Get started")}
               <span aria-hidden>→</span>
             </Link>
           </motion.div>

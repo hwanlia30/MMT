@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { Fraunces, Geist, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
+import { I18nProvider } from "@/lib/i18n/client";
+import { getLocale } from "@/lib/i18n/server";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -30,8 +33,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-paper text-zinc-900">
-        {children}
+        {/* The language comes from a cookie, so pages stream in after it is read. */}
+        <Suspense>
+          <WithLocale>{children}</WithLocale>
+        </Suspense>
       </body>
     </html>
   );
+}
+
+async function WithLocale({ children }: { children: React.ReactNode }) {
+  return <I18nProvider locale={await getLocale()}>{children}</I18nProvider>;
 }

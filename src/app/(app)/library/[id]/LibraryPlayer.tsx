@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useT } from "@/lib/i18n/client";
 import { VideoPlayer, type VideoPlayerHandle } from "@/components/VideoPlayer";
 import { formatRange } from "@/lib/segments";
 
@@ -8,6 +9,7 @@ type Chapter = { id: number; in_ms: number; out_ms: number; title: string; note:
 
 // A library video with its chapters: pick one to jump there and loop it.
 export function LibraryPlayer({ src, chapters }: { src: string; chapters: Chapter[] }) {
+  const t = useT();
   const player = useRef<VideoPlayerHandle>(null);
   const [selected, setSelected] = useState<Chapter | null>(null);
   return (
@@ -18,8 +20,8 @@ export function LibraryPlayer({ src, chapters }: { src: string; chapters: Chapte
         loop={selected && selected.out_ms > selected.in_ms ? { inMs: selected.in_ms, outMs: selected.out_ms } : null}
       />
       <div className="space-y-2">
-        <h2 className="text-sm font-semibold">Chapters</h2>
-        {chapters.length === 0 && <p className="text-sm text-zinc-600">No chapters.</p>}
+        <h2 className="text-sm font-semibold">{t("Chapters")}</h2>
+        {chapters.length === 0 && <p className="text-sm text-zinc-600">{t("No chapters.")}</p>}
         <ul className="space-y-2">
           {chapters.map((c) => (
             <li key={c.id}>
@@ -39,7 +41,7 @@ export function LibraryPlayer({ src, chapters }: { src: string; chapters: Chapte
             </li>
           ))}
         </ul>
-        {selected && <p className="text-xs text-zinc-500">Looping this chapter. Click it again to stop.</p>}
+        {selected && <p className="text-xs text-zinc-500">{t("Looping this chapter. Click it again to stop.")}</p>}
       </div>
     </div>
   );

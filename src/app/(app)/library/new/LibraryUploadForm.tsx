@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n/client";
 import { useRef, useState } from "react";
 import { VideoPlayer, type VideoPlayerHandle } from "@/components/VideoPlayer";
 import { VIDEO_TYPES, formatDuration } from "@/lib/critiques";
@@ -25,6 +26,7 @@ export function LibraryUploadForm({
   composers: ComposerName[];
   userId: string;
 }) {
+  const t = useT();
   const player = useRef<VideoPlayerHandle>(null);
   const [instrumentId, setInstrumentId] = useState("");
   const [piece, setPiece] = useState<PieceValue>({ composer: "", title: "", movement: "" });
@@ -40,14 +42,14 @@ export function LibraryUploadForm({
     setVideo(null);
     setChapters([]);
     if (!file) return;
-    if (!VIDEO_TYPES.includes(file.type)) return setError("The video must be an MP4 or MOV file.");
-    if (file.size > MAX_LIBRARY_BYTES) return setError("The video must be 2 GB or smaller.");
+    if (!VIDEO_TYPES.includes(file.type)) return setError(t("The video must be an MP4 or MOV file."));
+    if (file.size > MAX_LIBRARY_BYTES) return setError(t("The video must be 2 GB or smaller."));
     try {
       const duration = await readVideoDuration(file);
-      if (duration > 3600) return setError("Library videos can be at most 60 minutes long.");
+      if (duration > 3600) return setError(t("Library videos can be at most 60 minutes long."));
       setVideo({ file, duration, url: URL.createObjectURL(file) });
     } catch (e) {
-      setError((e as Error).message);
+      setError(t((e as Error).message));
     }
   }
 
@@ -67,12 +69,12 @@ export function LibraryUploadForm({
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setError("");
-    if (!instrumentId) return setError("Choose the instrument.");
-    if (!piece.composer.trim()) return setError("Type the composer.");
-    if (!piece.title.trim()) return setError("Type the piece.");
-    if (!video) return setError("Add your performance video.");
-    if (chapters.some((c) => !c.title.trim())) return setError("Give every chapter a title.");
-    if (form.get("rights") !== "on") return setError("Confirm you have the right to share this recording.");
+    if (!instrumentId) return setError(t("Choose the instrument."));
+    if (!piece.composer.trim()) return setError(t("Type the composer."));
+    if (!piece.title.trim()) return setError(t("Type the piece."));
+    if (!video) return setError(t("Add your performance video."));
+    if (chapters.some((c) => !c.title.trim())) return setError(t("Give every chapter a title."));
+    if (form.get("rights") !== "on") return setError(t("Confirm you have the right to share this recording."));
 
     setProgress(0);
     try {
@@ -90,9 +92,9 @@ export function LibraryUploadForm({
         rightsConfirmed: true,
         chapters: chapters.map(({ in_ms, out_ms, title, note }) => ({ in_ms, out_ms, title: title.trim(), note })),
       });
-      setError(result.error);
+      setError(t(result.error));
     } catch (e) {
-      setError(`Upload stopped: ${(e as Error).message}. Press "Send for review" again to continue.`);
+      setError(t("Upload stopped: {error}. Press \"Send for review\" again to continue.", { error: (e as Error).message }));
     }
     setProgress(null);
   }
@@ -100,10 +102,10 @@ export function LibraryUploadForm({
   return (
     <form onSubmit={submit} className="space-y-6">
       <section className="space-y-4 rounded-lg border border-zinc-200 bg-white p-6">
-        <h2 className="font-semibold">1. The piece</h2>
+        <h2 className="font-semibold">{t("1. The piece")}</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={label}>
-            <span>Instrument</span>
+            <span>{t("Instrument")}</span>
             <select
               className={field}
               value={instrumentId}
@@ -113,7 +115,7 @@ export function LibraryUploadForm({
               disabled={busy}
               required
             >
-              <option value="">Choose…</option>
+              <option value="">{t("Choose…")}</option>
               {instruments.map((i) => (
                 <option key={i.id} value={i.id}>
                   {i.name}
@@ -124,11 +126,11 @@ export function LibraryUploadForm({
         </div>
         <PieceFields composers={composers} value={piece} onChange={setPiece} disabled={busy} />
         <label className={label}>
-          <span>Title</span>
-          <input name="title" className={field} maxLength={200} disabled={busy} required placeholder="e.g. Ciaccona, opening chords and first variation" />
+          <span>{t("Title")}</span>
+          <input name="title" className={field} maxLength={200} disabled={busy} required placeholder={t("e.g. Ciaccona, opening chords and first variation")} />
         </label>
         <label className={label}>
-          <span>How you shape it</span>
+          <span>{t("How you shape it")}</span>
           <textarea
             name="explanation"
             rows={5}
@@ -136,49 +138,49 @@ export function LibraryUploadForm({
             className={field}
             disabled={busy}
             required
-            placeholder="Explain your phrasing choices, not only the notes: where the line leans, where you breathe, how you voice the chords…"
+            placeholder={t("Explain your phrasing choices, not only the notes: where the line leans, where you breathe, how you voice the chords…")}
           />
         </label>
       </section>
 
       <section className="space-y-4 rounded-lg border border-zinc-200 bg-white p-6">
-        <h2 className="font-semibold">2. Your performance and its chapters</h2>
-        <input type="file" accept="video/mp4,video/quicktime" aria-label="Performance video" className="block text-sm" onChange={(e) => pickVideo(e.target.files?.[0])} disabled={busy} />
+        <h2 className="font-semibold">{t("2. Your performance and its chapters")}</h2>
+        <input type="file" accept="video/mp4,video/quicktime" aria-label={t("Performance video")} className="block text-sm" onChange={(e) => pickVideo(e.target.files?.[0])} disabled={busy} />
         {video && (
           <>
-            <p className="text-sm text-zinc-600">Length {formatDuration(video.duration)}. Play it below and mark the passages you want to explain.</p>
+            <p className="text-sm text-zinc-600">{t("Length {time}. Play it below and mark the passages you want to explain.", { time: formatDuration(video.duration) })}</p>
             <VideoPlayer ref={player} src={video.url} />
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <button type="button" onClick={() => setMarkIn(now())} className="rounded border border-zinc-300 px-2 py-1 hover:bg-zinc-100" disabled={busy}>
-                Mark chapter start
+                {t("Mark chapter start")}
               </button>
               <button type="button" onClick={addChapter} className="rounded border border-zinc-300 px-2 py-1 hover:bg-zinc-100" disabled={busy}>
-                {markIn === null ? "Add chapter (last 10 s)" : "Mark end and add chapter"}
+                {markIn === null ? t("Add chapter (last 10 s)") : t("Mark end and add chapter")}
               </button>
-              {markIn !== null && <span className="text-emerald-700">Start marked, play to the end of the passage</span>}
+              {markIn !== null && <span className="text-emerald-700">{t("Start marked, play to the end of the passage")}</span>}
             </div>
             <ul className="space-y-2">
               {chapters.map((c, i) => (
                 <li key={c.key} className="grid gap-2 rounded-md border border-zinc-200 p-2 sm:grid-cols-[8rem_1fr_2fr_auto]">
                   <span className="font-mono text-xs leading-8">{formatRange({ inMs: c.in_ms, outMs: c.out_ms })}</span>
                   <input
-                    aria-label={`Chapter ${i + 1} title`}
+                    aria-label={t("Chapter {n} title", { n: i + 1 })}
                     value={c.title}
                     maxLength={120}
-                    placeholder="Title, e.g. bars 24–40"
+                    placeholder={t("Title, e.g. bars 24–40")}
                     onChange={(e) => setChapters((cs) => cs.map((x) => (x.key === c.key ? { ...x, title: e.target.value } : x)))}
                     className="rounded border border-zinc-300 px-2 py-1 text-sm"
                   />
                   <input
-                    aria-label={`Chapter ${i + 1} note`}
+                    aria-label={t("Chapter {n} note", { n: i + 1 })}
                     value={c.note}
                     maxLength={1000}
-                    placeholder="Your phrasing note"
+                    placeholder={t("Your phrasing note")}
                     onChange={(e) => setChapters((cs) => cs.map((x) => (x.key === c.key ? { ...x, note: e.target.value } : x)))}
                     className="rounded border border-zinc-300 px-2 py-1 text-sm"
                   />
                   <button type="button" onClick={() => setChapters((cs) => cs.filter((x) => x.key !== c.key))} className="text-xs text-red-700">
-                    Remove
+                    {t("Remove")}
                   </button>
                 </li>
               ))}
@@ -189,22 +191,22 @@ export function LibraryUploadForm({
 
       <label className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-white p-4 text-sm">
         <input type="checkbox" name="rights" className="mt-0.5" disabled={busy} />
-        <span>I recorded this performance myself (or have permission) and have the right to share it on VirtuosoConnect.</span>
+        <span>{t("I recorded this performance myself (or have permission) and have the right to share it on VirtuosoConnect.")}</span>
       </label>
 
       {error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {progress !== null && (
         <div className="rounded-lg border border-zinc-200 bg-white p-4 text-sm">
-          Uploading {Math.round(progress * 100)}%
+          {t("Uploading {n}%", { n: Math.round(progress * 100) })}
           <div className="mt-1 h-2 rounded bg-zinc-100">
             <div className="h-2 rounded bg-zinc-900" style={{ width: `${progress * 100}%` }} />
           </div>
         </div>
       )}
       <button disabled={busy} className="rounded-md bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50">
-        {busy ? "Uploading…" : "Send for review"}
+        {busy ? t("Uploading…") : t("Send for review")}
       </button>
-      <p className="text-xs text-zinc-500">The VirtuosoConnect team reviews each video before students can see it.</p>
+      <p className="text-xs text-zinc-500">{t("The VirtuosoConnect team reviews each video before students can see it.")}</p>
     </form>
   );
 }

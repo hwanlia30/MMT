@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getT } from "@/lib/i18n/server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SetupNotice } from "@/components/SetupNotice";
@@ -19,11 +20,12 @@ import { createClient, getCurrentUser } from "@/lib/supabase/server";
 
 const ACTIVE = ["unassigned", "assigned", "in_progress"];
 
-export default function CritiquesPage({ searchParams }: PageProps<"/critiques">) {
+export default async function CritiquesPage({ searchParams }: PageProps<"/critiques">) {
+  const t = await getT();
   return (
     <div className="space-y-6">
       {hasSupabaseEnv ? (
-        <Suspense fallback={<p className="text-sm text-zinc-600">Loading…</p>}>
+        <Suspense fallback={<p className="text-sm text-zinc-600">{t("Loading…")}</p>}>
           <Critiques searchParams={searchParams} />
         </Suspense>
       ) : (
@@ -54,6 +56,7 @@ type StudentSubmission = {
 };
 
 async function StudentSubmissions() {
+  const t = await getT();
   const supabase = await createClient();
   const [{ data: balance }, { data: subs, error }] = await Promise.all([
     supabase.rpc("credit_balance"),
@@ -65,30 +68,29 @@ async function StudentSubmissions() {
       .order("created_at", { ascending: false })
       .returns<StudentSubmission[]>(),
   ]);
-  if (error) return <p className="text-sm text-red-700">Could not load your submissions: {error.message}</p>;
+  if (error) return <p className="text-sm text-red-700">{t("Could not load your submissions: {error}", { error: error.message })}</p>;
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">My submissions</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{t("My submissions")}</h1>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white p-4">
         <span className="text-sm">
-          Tokens: <strong>{balance ?? 0}</strong>
+          {t("Tokens:")} <strong>{(balance ?? 0).toLocaleString("en-US")}</strong>
         </span>
         <Link href="/critiques/new" className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700">
-          Request a critique
+          {t("Request a critique")}
         </Link>
       </div>
       {(subs ?? []).length === 0 ? (
         <p className="text-sm text-zinc-600">
-          You haven&apos;t sent a recording yet. Start by{" "}
+          {t("You haven't sent a recording yet.")}{" "}
           <Link href="/teachers" className="underline">
-            looking at musicians&apos; portfolios
+            {t("Browse musicians")}
           </Link>
-          , then{" "}
+          {" · "}
           <Link href="/critiques/new" className="underline">
-            request a critique
+            {t("Request a critique")}
           </Link>
-          .
         </p>
       ) : (
         <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white">
@@ -98,11 +100,11 @@ async function StudentSubmissions() {
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="font-medium">{pieceLabel(s)}</span>
                   <span className="text-xs text-zinc-500">
-                    {KIND_LABELS[s.kind]} · {formatKst(s.created_at)}
+                    {t(KIND_LABELS[s.kind] ?? s.kind)} · {formatKst(s.created_at, t.locale)}
                   </span>
                 </div>
                 <p className="text-sm text-zinc-600">
-                  {goalLabel(s.goal)} · {formatDuration(s.duration_seconds)}
+                  {goalLabel(s.goal, t)} · {formatDuration(s.duration_seconds)}
                 </p>
                 <p className="flex flex-wrap gap-2 text-xs">
                   {s.critique_requests.map((r) => (
@@ -110,7 +112,7 @@ async function StudentSubmissions() {
                       key={r.id}
                       className={`rounded px-2 py-0.5 ${r.status === "delivered" || r.status === "rated" ? "bg-emerald-100 text-emerald-900" : "bg-zinc-100"}`}
                     >
-                      {r.instructor?.display_name ?? "Any teacher"}: {STATUS_LABELS[r.status]}
+                      {r.instructor?.display_name ?? t("Any teacher")}: {t(STATUS_LABELS[r.status] ?? r.status)}
                     </span>
                   ))}
                 </p>
@@ -124,6 +126,7 @@ async function StudentSubmissions() {
 }
 
 async function InstructorQueue({ delivered }: { delivered: boolean }) {
+  const t = await getT();
   const supabase = await createClient();
   const [{ data, error }, { data: matches }, { data: priced }] = await Promise.all([
     supabase.rpc("instructor_requests"),
@@ -134,9 +137,9 @@ async function InstructorQueue({ delivered }: { delivered: boolean }) {
   const priceOf = new Map((priced ?? []).map((r) => [r.id as string, r.price_won as number | null]));
   const earns = (id: string) => {
     const won = priceOf.get(id);
-    return won ? `You earn ${formatWon(teacherEarns(won))}` : null;
+    return won ? t("You earn {won}", { won: formatWon(teacherEarns(won)) }) : null;
   };
-  if (error) return <p className="text-sm text-red-700">Could not load your queue: {error.message}</p>;
+  if (error) return <p className="text-sm text-red-700">{t("Could not load your requests: {error}", { error: error.message })}</p>;
   const requests = (data ?? []) as InstructorRequest[];
   const open = requests.filter((r) => ACTIVE.includes(r.status));
   const done = requests.filter((r) => !ACTIVE.includes(r.status));
@@ -144,45 +147,45 @@ async function InstructorQueue({ delivered }: { delivered: boolean }) {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Requests</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{t("Requests")}</h1>
       {delivered && (
         <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">
-          Critique delivered. Thank you! The student can now see it.
+          {t("Critique delivered. Thank you! The student can now see it.")}
         </p>
       )}
-      {open.length === 0 && <p className="text-sm text-zinc-600">No critiques are waiting for you.</p>}
+      {open.length === 0 && <p className="text-sm text-zinc-600">{t("No critiques are waiting for you.")}</p>}
       {open.length > 0 && (
         <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white">
           {open.map((r) => (
             <li key={r.request_id} className="space-y-1 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-medium">
-                  {studentLabel(r)} · {instructorPieceLabel(r)}
+                  {studentLabel(r, t)} · {instructorPieceLabel(r)}
                 </span>
                 {r.due_at && (
                   <span className={`rounded px-2 py-0.5 text-xs ${isOverdue(r.due_at) ? "bg-red-100 text-red-800" : "bg-zinc-100"}`}>
-                    {dueIn(r.due_at)}
+                    {dueIn(r.due_at, t)}
                   </span>
                 )}
               </div>
               <p className="text-sm text-zinc-600">
-                {KIND_LABELS[r.kind]} · {r.instrument} · {goalLabel(r.goal)}
-                {r.target_schools && ` (${r.target_schools})`} · {r.focus_tags.map(focusLabel).join(", ")} ·{" "}
+                {t(KIND_LABELS[r.kind] ?? r.kind)} · {t(r.instrument)} · {goalLabel(r.goal, t)}
+                {r.target_schools && ` (${r.target_schools})`} · {r.focus_tags.map((f) => focusLabel(f, t)).join(", ")} ·{" "}
                 {formatDuration(r.duration_seconds)}
               </p>
               <p className="text-sm text-zinc-800">
-                <span className="font-medium">Request:</span> {r.special_request}
+                <span className="font-medium">{t("Request:")}</span> {r.special_request}
               </p>
               <div className="flex items-center justify-between gap-2 pt-1">
                 <span className="text-xs text-zinc-500">
-                  {STATUS_LABELS[r.status]} · due {r.due_at && formatKst(r.due_at)}
+                  {t(STATUS_LABELS[r.status] ?? r.status)} · {r.due_at && t("Due {date}", { date: formatKst(r.due_at, t.locale) })}
                   {earns(r.request_id) && <span className="ml-2 font-semibold text-emerald-800">{earns(r.request_id)}</span>}
                 </span>
                 <Link
                   href={`/critiques/${r.request_id}/studio`}
                   className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700"
                 >
-                  {r.status === "in_progress" ? "Continue in Studio" : "Open in Studio"}
+                  {r.status === "in_progress" ? t("Continue in Studio") : t("Open in Studio")}
                 </Link>
               </div>
             </li>
@@ -191,34 +194,34 @@ async function InstructorQueue({ delivered }: { delivered: boolean }) {
       )}
       {done.length > 0 && (
         <>
-          <h2 className="pt-4 font-semibold">Delivered</h2>
+          <h2 className="pt-4 font-semibold">{t("Delivered")}</h2>
           <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white">
             {done.map((r) => (
               <li key={r.request_id} className="flex items-center justify-between gap-2 p-4 text-sm">
                 <span>
-                  {studentLabel(r)} · {instructorPieceLabel(r)}
+                  {studentLabel(r, t)} · {instructorPieceLabel(r)}
                   {earns(r.request_id) && <span className="ml-2 text-xs font-semibold text-emerald-800">{earns(r.request_id)}</span>}
                 </span>
                 <Link href={`/critiques/${r.request_id}/studio`} className="text-zinc-600 underline">
-                  View
+                  {t("View")}
                 </Link>
               </li>
             ))}
           </ul>
         </>
       )}
-      <h2 className="pt-4 font-semibold">Students who chose to continue with you</h2>
+      <h2 className="pt-4 font-semibold">{t("Students who chose to continue with you")}</h2>
       {students.length === 0 ? (
         <p className="text-sm text-zinc-600">
-          None yet. After reading your critique, a student can choose to continue with you.
+          {t("None yet. After reading your critique, a student can choose to continue with you.")}
         </p>
       ) : (
         <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 bg-white">
           {students.map((m) => (
             <li key={m.id} className="flex flex-wrap justify-between gap-2 p-4 text-sm">
-              <span className="font-medium">{m.student_name ?? "Student"}</span>
+              <span className="font-medium">{m.student_name ?? t("Student")}</span>
               <span className="text-zinc-600">
-                {m.student_email} · since {formatKst(m.created_at)}
+                {m.student_email} · {t("since {date}", { date: formatKst(m.created_at, t.locale) })}
               </span>
             </li>
           ))}

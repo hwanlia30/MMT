@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n/client";
 import { animate, useInView } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { EASE } from "./motion";
@@ -13,18 +14,19 @@ const STATS = [
 ];
 
 export function Stats() {
+  const t = useT();
   return (
     <section className="bg-wood text-cream">
       <dl className="mx-auto grid max-w-6xl gap-12 px-5 py-24 sm:grid-cols-3 sm:px-8">
         {STATS.map((s) => (
           <div key={s.label}>
-            <dt className="sr-only">{s.label}</dt>
+            <dt className="sr-only">{t(s.label)}</dt>
             <dd>
               <span className="font-display text-6xl font-light tracking-tight text-cream sm:text-7xl">
                 <CountUp to={s.value} />
               </span>
-              <span className="mt-3 block font-semibold">{s.label}</span>
-              <span className="mt-1 block text-sm text-cream/65">{s.note}</span>
+              <span className="mt-3 block font-semibold">{t(s.label)}</span>
+              <span className="mt-1 block text-sm text-cream/65">{t(s.note)}</span>
             </dd>
           </div>
         ))}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getT } from "@/lib/i18n/server";
 import { redirect } from "next/navigation";
 import { signIn, signUp } from "@/app/(app)/login/actions";
 import { getCurrentUser } from "@/lib/supabase/server";
@@ -20,13 +21,14 @@ export async function RedirectIfSignedIn() {
 
 // Shows the ?error= / ?message= set by the sign-in and sign-up actions.
 export async function StatusMessages({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const params = await searchParams;
   const error = one(params.error);
   const message = one(params.message);
   return (
     <>
-      {error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-      {message && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
+      {error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">{t(error)}</p>}
+      {message && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">{t(message)}</p>}
     </>
   );
 }
@@ -37,30 +39,31 @@ export async function NextField({ searchParams }: { searchParams: SearchParams }
   return next ? <input type="hidden" name="next" value={next} /> : null;
 }
 
-export function SignInForm({ nextField }: { nextField: React.ReactNode }) {
+export async function SignInForm({ nextField }: { nextField: React.ReactNode }) {
+  const t = await getT();
   return (
     <form action={signIn} className="space-y-3 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
       {nextField}
-      <input name="email" type="email" placeholder="Email" aria-label="Email" autoComplete="email" required className={input} />
+      <input name="email" type="email" placeholder={t("Email")} aria-label={t("Email")} autoComplete="email" required className={input} />
       <input
         name="password"
         type="password"
-        placeholder="Password"
-        aria-label="Password"
+        placeholder={t("Password")}
+        aria-label={t("Password")}
         autoComplete="current-password"
         required
         className={input}
       />
       <p className="text-right text-sm">
         <Link href="/forgot-password" className="text-zinc-600 underline hover:text-zinc-900">
-          Forgot your password?
+          {t("Forgot your password?")}
         </Link>
       </p>
-      <button className={button}>Sign in</button>
+      <button className={button}>{t("Sign in")}</button>
       <p className="text-center text-sm text-zinc-600">
-        New here?{" "}
+        {t("New here?")}{" "}
         <Link href="/signup" className="font-medium text-zinc-900 underline">
-          Create an account
+          {t("Create an account")}
         </Link>
       </p>
     </form>
@@ -68,18 +71,19 @@ export function SignInForm({ nextField }: { nextField: React.ReactNode }) {
 }
 
 // The role is fixed by the page (student or teacher sign-up).
-export function SignUpForm({ role }: { role: "student" | "instructor" }) {
+export async function SignUpForm({ role }: { role: "student" | "instructor" }) {
+  const t = await getT();
   return (
     <form action={signUp} className="space-y-3 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
       <input type="hidden" name="role" value={role} />
-      <input name="display_name" placeholder="Name" aria-label="Name" autoComplete="name" className={input} />
-      <input name="email" type="email" placeholder="Email" aria-label="Email" autoComplete="email" required className={input} />
+      <input name="display_name" placeholder={t("Name")} aria-label={t("Name")} autoComplete="name" className={input} />
+      <input name="email" type="email" placeholder={t("Email")} aria-label={t("Email")} autoComplete="email" required className={input} />
       <NewPasswordFields />
-      <button className={button}>{role === "instructor" ? "Create teacher account" : "Create student account"}</button>
+      <button className={button}>{role === "instructor" ? t("Create teacher account") : t("Create student account")}</button>
       <p className="text-center text-sm text-zinc-600">
-        Already have an account?{" "}
+        {t("Already have an account?")}{" "}
         <Link href="/login" className="font-medium text-zinc-900 underline">
-          Sign in
+          {t("Sign in")}
         </Link>
       </p>
     </form>

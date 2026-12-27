@@ -1,5 +1,6 @@
 // Teachers' busy dates (instructor_busy_dates). Dates are plain calendar days
 // in Korean time, stored as YYYY-MM-DD.
+import type { Locale } from "@/lib/i18n/config";
 
 export type BusyRange = { id: string; starts_on: string; ends_on: string; note: string | null };
 
@@ -10,8 +11,8 @@ export function todayKst() {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
 }
 
-export function formatDay(day: string) {
-  return new Date(`${day}T12:00:00+09:00`).toLocaleDateString("ko-KR", {
+export function formatDay(day: string, locale: Locale = "ko") {
+  return new Date(`${day}T12:00:00+09:00`).toLocaleDateString(locale === "ko" ? "ko-KR" : "en-US", {
     timeZone: "Asia/Seoul",
     year: "numeric",
     month: "short",
@@ -20,8 +21,8 @@ export function formatDay(day: string) {
   });
 }
 
-export function formatRange(r: Pick<BusyRange, "starts_on" | "ends_on">) {
-  return r.starts_on === r.ends_on ? formatDay(r.starts_on) : `${formatDay(r.starts_on)} – ${formatDay(r.ends_on)}`;
+export function formatRange(r: Pick<BusyRange, "starts_on" | "ends_on">, locale: Locale = "ko") {
+  return r.starts_on === r.ends_on ? formatDay(r.starts_on, locale) : `${formatDay(r.starts_on, locale)} – ${formatDay(r.ends_on, locale)}`;
 }
 
 // Ranges that haven't ended yet, soonest first.

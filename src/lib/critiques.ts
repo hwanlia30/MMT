@@ -1,4 +1,7 @@
 // Shared between the submission form and the pages that display requests.
+// Labels are English; pass a translator (t) to get them in the page language.
+import { en, type T } from "@/lib/i18n/translate";
+import type { Locale } from "@/lib/i18n/config";
 
 // The R1 focus tags (PRD v2 §5.1). Must match the focus_tag domain in the
 // database migration.
@@ -29,8 +32,9 @@ export const STATUS_LABELS: Record<string, string> = {
   cancelled: "Withdrawn",
 };
 
-export function focusLabel(value: string) {
-  return FOCUS_TAGS.find(([v]) => v === value)?.[1] ?? value;
+export function focusLabel(value: string, t: T = en) {
+  const label = FOCUS_TAGS.find(([v]) => v === value)?.[1];
+  return label ? t(label) : value;
 }
 
 export function formatDuration(seconds: number) {
@@ -39,8 +43,8 @@ export function formatDuration(seconds: number) {
 }
 
 // Deadlines are stored in UTC and always shown in Korean time.
-export function formatKst(iso: string) {
-  return new Date(iso).toLocaleString("ko-KR", {
+export function formatKst(iso: string, locale: Locale = "ko") {
+  return new Date(iso).toLocaleString(locale === "ko" ? "ko-KR" : "en-US", {
     timeZone: "Asia/Seoul",
     month: "short",
     day: "numeric",
@@ -54,11 +58,11 @@ export function isOverdue(iso: string) {
   return new Date(iso).getTime() < Date.now();
 }
 
-export function dueIn(iso: string) {
+export function dueIn(iso: string, t: T = en) {
   const ms = new Date(iso).getTime() - Date.now();
   const hours = Math.round(Math.abs(ms) / 36e5);
-  const text = hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} h`;
-  return ms >= 0 ? `due in ${text}` : `overdue by ${text}`;
+  const text = hours >= 48 ? t("{n} days", { n: Math.round(hours / 24) }) : t("{n} h", { n: hours });
+  return ms >= 0 ? t("due in {time}", { time: text }) : t("overdue by {time}", { time: text });
 }
 
 // Version of the privacy notice at /privacy. Change it whenever the text
@@ -73,8 +77,9 @@ export const GOALS = [
   ["general", "General improvement"],
 ] as const;
 
-export function goalLabel(value: string) {
-  return GOALS.find(([v]) => v === value)?.[1] ?? value;
+export function goalLabel(value: string, t: T = en) {
+  const label = GOALS.find(([v]) => v === value)?.[1];
+  return label ? t(label) : value;
 }
 
 export const MAX_REQUEST_CHARS = 500;

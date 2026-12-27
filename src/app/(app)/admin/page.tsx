@@ -163,7 +163,7 @@ async function Console() {
               <p className="text-sm text-zinc-600">
                 {KIND_LABELS[r.submissions.kind]} · {r.submissions.is_anonymous ? "anonymous" : "named"} ·{" "}
                 {r.submissions.instruments.name} · {goalLabel(r.submissions.goal)} ·{" "}
-                {r.submissions.focus_tags.map(focusLabel).join(", ")} · {formatDuration(r.submissions.duration_seconds)} ·
+                {r.submissions.focus_tags.map((f) => focusLabel(f)).join(", ")} · {formatDuration(r.submissions.duration_seconds)} ·
                 submitted {formatKst(r.created_at)}
                 {r.instructor?.display_name && ` · ${r.instructor.display_name}`}
               </p>

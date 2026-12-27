@@ -1,20 +1,23 @@
 import Link from "next/link";
+import { getT } from "@/lib/i18n/server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SetupNotice } from "@/components/SetupNotice";
 import { PRIVACY_VERSION } from "@/lib/critiques";
 import { PRICE_TIERS, tokensFor, type TeacherPrices } from "@/lib/pricing";
+import { getFx } from "@/lib/currency-server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { loadComposerNames } from "@/lib/pieces";
 import { SubmissionForm } from "./SubmissionForm";
 
-export default function NewCritiquePage({ searchParams }: PageProps<"/critiques/new">) {
+export default async function NewCritiquePage({ searchParams }: PageProps<"/critiques/new">) {
+  const t = await getT();
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Request a critique</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{t("Request a critique")}</h1>
       {hasSupabaseEnv ? (
-        <Suspense fallback={<p className="text-sm text-zinc-600">Loading…</p>}>
+        <Suspense fallback={<p className="text-sm text-zinc-600">{t("Loading…")}</p>}>
           <NewCritique searchParams={searchParams} />
         </Suspense>
       ) : (
@@ -27,6 +30,7 @@ export default function NewCritiquePage({ searchParams }: PageProps<"/critiques/
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 async function NewCritique({ searchParams }: Pick<PageProps<"/critiques/new">, "searchParams">) {
+  const t = await getT();
   const { profile } = await getCurrentUser();
   if (!profile) redirect("/login");
   // Teachers have their own area; buying critiques is a student screen.
@@ -34,7 +38,7 @@ async function NewCritique({ searchParams }: Pick<PageProps<"/critiques/new">, "
   const params = await searchParams;
 
   const supabase = await createClient();
-  const [balance, instruments, composers, instructors, ratings, prices, consents] = await Promise.all([
+  const [balance, instruments, composers, instructors, ratings, prices, consents, fx] = await Promise.all([
     supabase.rpc("credit_balance"),
     supabase.from("instruments").select("id, name").order("id"),
     loadComposerNames(supabase),
@@ -51,6 +55,7 @@ async function NewCritique({ searchParams }: Pick<PageProps<"/critiques/new">, "
       .select("id", { count: "exact", head: true })
       .eq("user_id", profile.id)
       .eq("version", PRIVACY_VERSION),
+    getFx(),
   ]);
 
   const credits = balance.data ?? 0;
@@ -58,15 +63,15 @@ async function NewCritique({ searchParams }: Pick<PageProps<"/critiques/new">, "
   if (credits < tokensFor(PRICE_TIERS[0].min)) {
     return (
       <div className="rounded-lg border border-zinc-200 bg-white p-6 text-sm">
-        <p className="font-medium">You need tokens to request a critique.</p>
+        <p className="font-medium">{t("You need tokens to request a critique.")}</p>
         <p className="mt-1 text-zinc-600">
-          During the pilot, tokens are added by the VirtuosoConnect team. Your free account still lets you{" "}
+          {t("During the pilot, tokens are added by the VirtuosoConnect team. Your free account still lets you look at musicians' portfolios.")}{" "}
           <Link href="/teachers" className="underline">
-            look at musicians&apos; portfolios
+            {t("Browse musicians")}
           </Link>
-          .{" "}
+          {" · "}
           <Link href="/critiques" className="underline">
-            Back to my critiques
+            {t("Back to my critiques")}
           </Link>
         </p>
       </div>
@@ -85,11 +90,12 @@ async function NewCritique({ searchParams }: Pick<PageProps<"/critiques/new">, "
 
   return (
     <SubmissionForm
-      instruments={instruments.data ?? []}
+      instruments={(instruments.data ?? []).map((i) => ({ ...i, name: t(i.name) }))}
+      fx={fx}
       composers={composers}
       instructors={(instructors.data ?? []).map((i) => ({
         id: i.id,
-        name: i.display_name || "Teacher",
+        name: i.display_name || t("Teacher"),
         instrumentIds: i.instrument_ids ?? [],
         rating: ratingOf.get(i.id) ?? null,
         prices: priceOf.get(i.id) ?? null,

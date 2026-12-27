@@ -1,20 +1,22 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useT } from "@/lib/i18n/client";
 import { MIN_PASSWORD } from "@/lib/passwords";
 
 const input =
   "w-full rounded-md border border-zinc-300 bg-white px-3 py-2.5 text-sm focus:border-zinc-900 focus:outline-none";
 
-const MISMATCH = "The passwords don't match";
 
 // Stops paste, copy, cut and drag-drop, so the password is typed both times.
 const block = (e: React.SyntheticEvent) => e.preventDefault();
 const noPaste = { onPaste: block, onCopy: block, onCut: block, onDrop: block, onDragStart: block };
 
-// "Password" and "Type the password again". The form can't be sent until
+// "Password" and t("Type the password again"). The form can't be sent until
 // they match (the browser shows the message). The server checks again.
 export function NewPasswordFields({ label = "Password" }: { label?: string }) {
+  const t = useT();
+  const MISMATCH = t("The passwords don't match");
   const confirmRef = useRef<HTMLInputElement>(null);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -31,8 +33,8 @@ export function NewPasswordFields({ label = "Password" }: { label?: string }) {
       <input
         name="password"
         type="password"
-        placeholder={`${label} (min. ${MIN_PASSWORD} characters)`}
-        aria-label={label}
+        placeholder={t("{label} (min. {n} characters)", { label: t(label), n: MIN_PASSWORD })}
+        aria-label={t(label)}
         autoComplete="new-password"
         minLength={MIN_PASSWORD}
         required
@@ -48,8 +50,8 @@ export function NewPasswordFields({ label = "Password" }: { label?: string }) {
         ref={confirmRef}
         name="password_confirm"
         type="password"
-        placeholder="Type the password again"
-        aria-label="Type the password again"
+        placeholder={t("Type the password again")}
+        aria-label={t("Type the password again")}
         aria-invalid={mismatch}
         aria-describedby="password-mismatch"
         autoComplete="new-password"

@@ -1,3 +1,4 @@
+import { en, type T } from "@/lib/i18n/translate";
 // Critique prices. Teachers set what the student pays for each recording
 // length; VirtuosoConnect keeps PLATFORM_FEE of it.
 
@@ -41,15 +42,15 @@ export function formatWon(won: number) {
   return `₩${won.toLocaleString("en-US")}`;
 }
 
-export function tokenText(tokens: number) {
-  return `${tokens.toLocaleString("en-US")} token${tokens === 1 ? "" : "s"}`;
+export function tokenText(tokens: number, t: T = en) {
+  return t(tokens === 1 ? "{n} token" : "{n} tokens", { n: tokens.toLocaleString("en-US") });
 }
 
 /** Problem with a typed price, or null when it is allowed. */
-export function priceProblem(won: number, minutes: LengthMinutes) {
-  const tier = PRICE_TIERS.find((t) => t.minutes === minutes)!;
-  if (!Number.isInteger(won)) return "Enter a whole number of won.";
-  if (won < tier.min || won > tier.max) return `Choose between ${formatWon(tier.min)} and ${formatWon(tier.max)}.`;
-  if (won % WON_PER_TOKEN !== 0) return `Use a multiple of ₩${WON_PER_TOKEN}.`;
+export function priceProblem(won: number, minutes: LengthMinutes, t: T = en) {
+  const tier = PRICE_TIERS.find((x) => x.minutes === minutes)!;
+  if (!Number.isInteger(won)) return t("Enter a whole number of won.");
+  if (won < tier.min || won > tier.max) return t("Choose between {min} and {max}.", { min: formatWon(tier.min), max: formatWon(tier.max) });
+  if (won % WON_PER_TOKEN !== 0) return t("Use a multiple of ₩{n}.", { n: WON_PER_TOKEN });
   return null;
 }

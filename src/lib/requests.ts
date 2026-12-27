@@ -1,3 +1,5 @@
+import { en, type T } from "@/lib/i18n/translate";
+
 // How pages load critique requests.
 //
 // Students and admins read the tables directly (Row Level Security limits
@@ -83,6 +85,6 @@ export function instructorPieceLabel(r: InstructorRequest) {
 }
 
 // How a teacher refers to the student: their name only if they chose to share it.
-export function studentLabel(r: Pick<InstructorRequest, "student_code" | "student_name">) {
-  return r.student_name ? `${r.student_name} (${r.student_code})` : `Student ${r.student_code}`;
+export function studentLabel(r: Pick<InstructorRequest, "student_code" | "student_name">, t: T = en) {
+  return r.student_name ? `${r.student_name} (${r.student_code})` : t("Student {code}", { code: r.student_code });
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n/client";
 import { useId, useState } from "react";
 import { didYouMean, suggestComposers, type ComposerName } from "@/lib/composers";
 
@@ -21,6 +22,7 @@ export function PieceFields({
   onChange: (value: PieceValue) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -37,7 +39,7 @@ export function PieceFields({
     <div className="space-y-4">
       <div className="relative">
         <label className={label}>
-          <span>Composer</span>
+          <span>{t("Composer")}</span>
           <input
             role="combobox"
             aria-expanded={open && suggestions.length > 0}
@@ -49,7 +51,7 @@ export function PieceFields({
             disabled={disabled}
             required
             maxLength={80}
-            placeholder="Start typing, e.g. Bach or 바흐"
+            placeholder={t("Start typing, e.g. Bach or 바흐")}
             onChange={(e) => {
               onChange({ ...value, composer: e.target.value });
               setOpen(true);
@@ -101,17 +103,17 @@ export function PieceFields({
         )}
         {correction && (
           <p className="mt-1 text-sm text-amber-800">
-            Did you mean{" "}
+            {t("Did you mean")}{" "}
             <button type="button" onClick={() => pick(correction.name)} className="font-medium underline" disabled={disabled}>
               {correction.name}
             </button>
-            ? You can also keep what you typed.
+            {t("? You can also keep what you typed.")}
           </p>
         )}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={label}>
-          <span>Piece</span>
+          <span>{t("Piece")}</span>
           <input
             className={field}
             value={value.title}
@@ -119,18 +121,18 @@ export function PieceFields({
             disabled={disabled}
             required
             maxLength={140}
-            placeholder="e.g. Violin Concerto in E minor, Op. 64"
+            placeholder={t("e.g. Violin Concerto in E minor, Op. 64")}
           />
         </label>
         <label className={label}>
-          <span>Movement (optional)</span>
+          <span>{t("Movement (optional)")}</span>
           <input
             className={field}
             value={value.movement}
             onChange={(e) => onChange({ ...value, movement: e.target.value })}
             disabled={disabled}
             maxLength={70}
-            placeholder="e.g. I. Allegro molto appassionato"
+            placeholder={t("e.g. I. Allegro molto appassionato")}
           />
         </label>
       </div>

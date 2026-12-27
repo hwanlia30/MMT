@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { VideoPlayer, type VideoPlayerHandle } from "@/components/VideoPlayer";
 import { focusLabel } from "@/lib/critiques";
@@ -52,6 +53,7 @@ export function Studio({
   serverSavedAt: string | null;
   demoUrls: Record<string, string>;
 }) {
+  const t = useT();
   const player = useRef<VideoPlayerHandle>(null);
   const backupKey = `studio-draft:${requestId}`;
 
@@ -89,7 +91,7 @@ export function Studio({
         setDraft(backup.draft);
         dirty.current = true;
         setSave({ status: "unsaved" });
-        setNotice("Restored changes that hadn't been saved yet.");
+        setNotice("Restored changes that hadn't been saved yet."); // translated when shown
       }
       setReady(true);
     });
@@ -146,12 +148,12 @@ export function Studio({
   // Save 1.5 s after the last change, and retry every 10 s if a save failed.
   useEffect(() => {
     if (save.status !== "unsaved") return;
-    const t = setTimeout(flush, AUTOSAVE_DELAY_MS);
-    return () => clearTimeout(t);
+    const timer = setTimeout(flush, AUTOSAVE_DELAY_MS);
+    return () => clearTimeout(timer);
   }, [draft, save.status, flush]);
   useEffect(() => {
-    const t = setInterval(() => dirty.current && flush(), 10_000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => dirty.current && flush(), 10_000);
+    return () => clearInterval(timer);
   }, [flush]);
 
   useEffect(() => {
@@ -184,7 +186,7 @@ export function Studio({
     const events = ["keydown", "pointerdown", "pointermove", "wheel"] as const;
     events.forEach((e) => window.addEventListener(e, active, { passive: true }));
     let ticks = 0;
-    const t = setInterval(() => {
+    const timer = setInterval(() => {
       const busy = playing.current || Date.now() - lastActivity.current < IDLE_AFTER_MS;
       if (document.visibilityState === "visible" && busy) unsentSeconds.current += 1;
       if (++ticks % STUDIO_TICK_SECONDS === 0) void sendStudioTime();
@@ -197,7 +199,7 @@ export function Studio({
       events.forEach((e) => window.removeEventListener(e, active));
       document.removeEventListener("visibilitychange", hidden);
       window.removeEventListener("pagehide", hidden);
-      clearInterval(t);
+      clearInterval(timer);
       void sendStudioTime();
     };
   }, [readOnly, sendStudioTime]);
@@ -237,7 +239,7 @@ export function Studio({
       update((d) => ({
         ...d,
         segments: d.segments.filter((s) => s.id !== id),
-        topPriorityIds: d.topPriorityIds.filter((t) => t !== id),
+        topPriorityIds: d.topPriorityIds.filter((x) => x !== id),
       }));
       setSelectedId(null);
     },
@@ -254,7 +256,7 @@ export function Studio({
     update((d) => ({
       ...d,
       topPriorityIds: d.topPriorityIds.includes(id)
-        ? d.topPriorityIds.filter((t) => t !== id)
+        ? d.topPriorityIds.filter((x) => x !== id)
         : d.topPriorityIds.length < MAX_TOP_PRIORITIES
           ? [...d.topPriorityIds, id]
           : d.topPriorityIds,
@@ -290,29 +292,29 @@ export function Studio({
         setPendingInMs(null);
       } else if (key === "m") addSegment(now, now);
       else if ((key === "delete" || key === "backspace") && sel) {
-        if (confirm(`Delete the segment at ${formatRange(sel)}?`)) deleteSegment(sel.id);
+        if (confirm(t("Delete the segment at {time}?", { time: formatRange(sel) }))) deleteSegment(sel.id);
       } else return;
       e.preventDefault();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [readOnly, segments, selectedId, pendingInMs, addSegment, changeSegment, deleteSegment]);
+  }, [readOnly, segments, selectedId, pendingInMs, addSegment, changeSegment, deleteSegment, t]);
 
   async function submit() {
-    const found = critiqueProblems(segments, draft.summary);
+    const found = critiqueProblems(segments, draft.summary, t);
     setProblems(found);
     if (found.length) return;
-    if (!confirm("Deliver this critique to the student? You won't be able to edit it afterwards.")) return;
+    if (!confirm(t("Deliver this critique to the student? You won't be able to edit it afterwards."))) return;
     setSubmitting(true);
     dirty.current = true;
     await sendStudioTime();
     if (!(await flush())) {
-      setProblems(["Couldn't save your latest changes. Check your connection and try again."]);
+      setProblems([t("Couldn't save your latest changes. Check your connection and try again.")]);
       return setSubmitting(false);
     }
     const result = await submitCritique(requestId);
     // On success the action redirects, so we only get here on failure.
-    setProblems([result.error]);
+    setProblems([t(result.error)]);
     setSubmitting(false);
   }
 
@@ -323,10 +325,10 @@ export function Studio({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <SaveBadge save={save} readOnly={readOnly} />
-        {notice && <span className="text-amber-800">{notice}</span>}
+        {notice && <span className="text-amber-800">{t(notice)}</span>}
         {scoreUrl && (
           <button type="button" onClick={() => setShowScore((v) => !v)} className="ml-auto underline">
-            {showScore ? "Hide score" : "Show score"}
+            {showScore ? t("Hide score") : t("Show score")}
           </button>
         )}
       </div>
@@ -359,27 +361,27 @@ export function Studio({
           />
           {!readOnly && (
             <p className="text-xs leading-relaxed text-zinc-600">
-              <Key>I</Key> mark start · <Key>O</Key> mark end · <Key>M</Key> point marker · <Key>Space</Key> play/pause ·{" "}
-              <Key>←</Key>
+              <Key>I</Key> {t("mark start")} · <Key>O</Key> {t("mark end")} · <Key>M</Key> {t("point marker")} · <Key>Space</Key>{" "}
+              {t("play/pause")} · <Key>←</Key>
               <Key>→</Key> ±5 s · <Key>,</Key>
-              <Key>.</Key> ±1 frame · <Key>Alt</Key>/<Key>Shift</Key>+<Key>←</Key>
-              <Key>→</Key> nudge start/end of the selected segment · <Key>Esc</Key> deselect · or drag across the
-              timeline
-              {pendingInMs !== null && <span className="ml-2 font-medium text-emerald-700">Start marked, press O to end</span>}
+              <Key>.</Key> {t("±1 frame")} · <Key>Alt</Key>/<Key>Shift</Key>+<Key>←</Key>
+              <Key>→</Key> {t("nudge start/end of the selected segment")} · <Key>Esc</Key> {t("deselect")} ·{" "}
+              {t("or drag across the timeline")}
+              {pendingInMs !== null && <span className="ml-2 font-medium text-emerald-700">{t("Start marked, press O to end")}</span>}
             </p>
           )}
         </div>
         {showScore && scoreUrl && (
-          <iframe src={scoreUrl} title="Score" className="h-[70vh] w-full rounded-lg border border-zinc-300 bg-white" />
+          <iframe src={scoreUrl} title={t("Score")} className="h-[70vh] w-full rounded-lg border border-zinc-300 bg-white" />
         )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section className="space-y-2 rounded-lg border border-zinc-200 bg-white p-4">
-          <h2 className="font-semibold">Segments ({segments.length})</h2>
+          <h2 className="font-semibold">{t("Segments ({n})", { n: segments.length })}</h2>
           {segments.length === 0 && (
             <p className="text-sm text-zinc-600">
-              Play the video and press <Key>I</Key> where a passage starts and <Key>O</Key> where it ends.
+              {t("Play the video and press I where a passage starts and O where it ends.")}
             </p>
           )}
           <ul className="divide-y divide-zinc-100">
@@ -395,15 +397,15 @@ export function Studio({
                 />
                 <span className="w-28 shrink-0 font-mono text-xs tabular-nums">{formatRange(s)}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="text-xs text-zinc-500">{s.tag ? focusLabel(s.tag) : "No tag"}</span>
-                  {s.demoPath && <span className="ml-1 text-xs text-zinc-500">· demo</span>}
-                  <span className="block truncate">{s.comment.split("\n")[0] || <em className="text-zinc-400">No comment</em>}</span>
+                  <span className="text-xs text-zinc-500">{s.tag ? focusLabel(s.tag, t) : t("No tag")}</span>
+                  {s.demoPath && <span className="ml-1 text-xs text-zinc-500">· {t("demo")}</span>}
+                  <span className="block truncate">{s.comment.split("\n")[0] || <em className="text-zinc-400">{t("No comment")}</em>}</span>
                 </span>
-                {incomplete(s) && <span className="text-xs text-amber-700">incomplete</span>}
+                {incomplete(s) && <span className="text-xs text-amber-700">{t("incomplete")}</span>}
                 <button
                   type="button"
                   disabled={readOnly}
-                  title="Top priority"
+                  title={t("Top priority")}
                   onClick={(e) => {
                     e.stopPropagation();
                     togglePriority(s.id);
@@ -417,7 +419,7 @@ export function Studio({
           </ul>
           {segments.length > 0 && (
             <p className="text-xs text-zinc-500">
-              ★ marks up to {MAX_TOP_PRIORITIES} top priorities for the student ({draft.topPriorityIds.length} chosen).
+              {t("★ marks up to {max} top priorities for the student ({n} chosen).", { max: MAX_TOP_PRIORITIES, n: draft.topPriorityIds.length })}
             </p>
           )}
         </section>
@@ -439,14 +441,14 @@ export function Studio({
               onDelete={() => deleteSegment(selected.id)}
             />
           ) : (
-            <p className="text-sm text-zinc-600">Select a segment to write its comment and add a demo clip.</p>
+            <p className="text-sm text-zinc-600">{t("Select a segment to write its comment and add a demo clip.")}</p>
           )}
         </section>
       </div>
 
       <section className="space-y-2 rounded-lg border border-zinc-200 bg-white p-4">
         <h2 className="font-semibold">
-          Overall summary {!readOnly && <span className="text-red-700">*</span>}
+          {t("Overall summary")} {!readOnly && <span className="text-red-700">*</span>}
         </h2>
         <textarea
           rows={5}
@@ -454,11 +456,11 @@ export function Studio({
           value={draft.summary}
           readOnly={readOnly}
           onChange={(e) => update((d) => ({ ...d, summary: e.target.value }))}
-          placeholder="The big picture: what's working, the main things to fix before the audition, and what to practise first."
+          placeholder={t("The big picture: what's working, the main things to fix before the audition, and what to practise first.")}
           className="w-full rounded-md border border-zinc-300 px-2.5 py-2 text-sm"
         />
         <p className="text-right text-xs text-zinc-500">
-          {draft.summary.length}/{MAX_SUMMARY_CHARS} (at least {MIN_SUMMARY_CHARS})
+          {draft.summary.length}/{MAX_SUMMARY_CHARS} ({t("at least {n}", { n: MIN_SUMMARY_CHARS })})
         </p>
       </section>
 
@@ -477,7 +479,7 @@ export function Studio({
             disabled={submitting || !ready}
             className="rounded-md bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-50"
           >
-            {submitting ? "Delivering…" : "Submit critique to student"}
+            {submitting ? t("Delivering…") : t("Submit critique to student")}
           </button>
         </div>
       )}
@@ -490,12 +492,15 @@ function Key({ children }: { children: React.ReactNode }) {
 }
 
 function SaveBadge({ save, readOnly }: { save: SaveState; readOnly: boolean }) {
-  if (readOnly) return <span className="rounded bg-emerald-100 px-2 py-0.5 text-emerald-900">Delivered · read only</span>;
+  const t = useT();
+  if (readOnly) return <span className="rounded bg-emerald-100 px-2 py-0.5 text-emerald-900">{t("Delivered · read only")}</span>;
   const text = {
-    saved: save.at ? `Saved ${new Date(save.at).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul" })}` : "Saved",
-    unsaved: "Unsaved changes…",
-    saving: "Saving…",
-    error: `Not saved: ${save.message}. Retrying…`,
+    saved: save.at
+      ? t("Saved {time}", { time: new Date(save.at).toLocaleTimeString(t.locale === "ko" ? "ko-KR" : "en-US", { timeZone: "Asia/Seoul" }) })
+      : t("Saved"),
+    unsaved: t("Unsaved changes…"),
+    saving: t("Saving…"),
+    error: t("Not saved: {error}. Retrying…", { error: save.message ?? "" }),
   }[save.status];
   const color = save.status === "error" ? "bg-red-100 text-red-800" : save.status === "saved" ? "bg-zinc-100" : "bg-amber-100 text-amber-900";
   return <span className={`rounded px-2 py-0.5 ${color}`}>{text}</span>;

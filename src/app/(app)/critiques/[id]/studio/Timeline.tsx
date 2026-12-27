@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n/client";
 import { useRef, useState } from "react";
 import {
   TAG_COLORS,
@@ -42,6 +43,7 @@ export function Timeline({
   onCreate: (inMs: number, outMs: number) => void;
   onResize: (id: string, edge: "in" | "out", ms: number) => void;
 }) {
+  const t = useT();
   const track = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const { lanes, count } = assignLanes(segments);
@@ -92,7 +94,7 @@ export function Timeline({
         onPointerUp={up}
         className="relative cursor-crosshair rounded-md border border-zinc-300 bg-zinc-50"
         style={{ height: count * LANE_PX + 16 }}
-        aria-label="Segment timeline"
+        aria-label={t("Segment timeline")}
       >
         {segments.map((s) => {
           const color = s.tag ? TAG_COLORS[s.tag] : UNTAGGED_COLOR;
@@ -142,7 +144,7 @@ export function Timeline({
           <div
             className="absolute inset-y-0 border-l-2 border-dashed border-emerald-600"
             style={{ left: `${pct(pendingInMs)}%` }}
-            title="Start marked (press O to end)"
+            title={t("Start marked (press O to end)")}
           />
         )}
         <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-red-600" style={{ left: `${pct(nowMs)}%` }} />

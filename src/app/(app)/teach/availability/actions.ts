@@ -20,7 +20,7 @@ export async function addBusyDates(formData: FormData) {
   if (!DAY.test(from) || !DAY.test(to)) back("error", "Pick a From date.");
   if (to < from) back("error", "The To date can't be before the From date.");
   if (to < todayKst()) back("error", "Those dates have already passed.");
-  if (note.length > MAX_BUSY_NOTE) back("error", `Keep the note under ${MAX_BUSY_NOTE} characters.`);
+  if (note.length > MAX_BUSY_NOTE) back("error", "Keep the note under 200 characters.");
 
   const supabase = await createClient();
   // Row Level Security makes sure only teachers can add, and only their own.
