@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { notifyNewSubmission } from "@/lib/notify";
+import { tokenError } from "@/lib/tokens";
 import { createClient } from "@/lib/supabase/server";
 
 export type SubmissionInput = {
@@ -45,7 +46,7 @@ export async function createCritiqueRequest(input: SubmissionInput): Promise<{ e
     p_instructor_ids: input.instructorIds,
   });
 
-  if (error) return { error: error.message };
+  if (error) return { error: tokenError(error.message) };
   after(() => notifyNewSubmission(data as string));
   redirect(`/submissions/${data}?sent=1`);
 }

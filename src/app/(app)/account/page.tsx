@@ -9,7 +9,8 @@ import { COUNTRIES } from "@/lib/currency";
 import { getCountryCookie, getT } from "@/lib/i18n/server";
 import { StatusMessages } from "@/components/auth/AuthForms";
 import { PriceEditor } from "@/components/pricing/PriceEditor";
-import type { TeacherPrices } from "@/lib/pricing";
+import { formatWon, type TeacherPrices } from "@/lib/pricing";
+import { packById, packTokens } from "@/lib/tokens";
 import { CRITIQUE_LANGUAGES, MAX_EDUCATION, MAX_LINKS, parseEducation } from "@/lib/profile";
 import { Verification } from "./Verification";
 import { saveOffsite, setGuardian } from "./actions";
@@ -276,6 +277,8 @@ async function Account() {
 
       {me.role === "student" && <Guardian studentId={me.id} />}
 
+      {me.role === "student" && <Purchases studentId={me.id} />}
+
       {me.role === "student" && (
         <section className="space-y-2">
           <h2 className="font-semibold">{t("Teachers you chose to continue with")}</h2>
@@ -340,6 +343,61 @@ async function Guardian({ studentId }: { studentId: string }) {
             </button>
           </form>
         </>
+      )}
+    </section>
+  );
+}
+
+// Tokens bought with Toss Payments.
+async function Purchases({ studentId }: { studentId: string }) {
+  const t = await getT();
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("token_orders")
+    .select("order_id, pack_id, amount_won, tokens, paid_at")
+    .eq("user_id", studentId)
+    .eq("status", "paid")
+    .order("paid_at", { ascending: false })
+    .limit(50);
+  const rows = data ?? [];
+  return (
+    <section id="purchases" className="space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold">{t("Purchase history")}</h2>
+        <Link href="/tokens" className="text-sm underline">
+          {t("Buy tokens")}
+        </Link>
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-sm text-zinc-600">{t("No purchases yet.")}</p>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-zinc-50 text-xs text-zinc-500">
+              <tr>
+                <th className="p-3 font-medium">{t("Date")}</th>
+                <th className="p-3 font-medium">{t("Pack")}</th>
+                <th className="p-3 font-medium">{t("Amount")}</th>
+                <th className="p-3 font-medium">{t("Tokens")}</th>
+                <th className="p-3 font-medium">{t("Order ID")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-200">
+              {rows.map((r) => {
+                const pack = packById(r.pack_id);
+                return (
+                  <tr key={r.order_id}>
+                    <td className="p-3 whitespace-nowrap">{r.paid_at ? formatKst(r.paid_at, t.locale) : "—"}</td>
+                    <td className="p-3">{pack ? t("{n} tokens", { n: packTokens(pack).toLocaleString("en-US") }) : r.pack_id}</td>
+                    <td className="p-3 whitespace-nowrap">{formatWon(r.amount_won)}</td>
+                    <td className="p-3">{r.tokens.toLocaleString("en-US")}</td>
+                    <td className="p-3 font-mono text-xs">{r.order_id}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

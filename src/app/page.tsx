@@ -96,6 +96,11 @@ async function HomeScreen({ profile }: { profile: Profile }) {
               ? t("You have {tokens}.", { tokens: tokenText(balance ?? 0, t) })
               : t("Manage the pilot from the Admin page.")}
           </p>
+          {profile.role === "student" && (
+            <Link href="/tokens" className="btn-press inline-block rounded-md bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-700">
+              {t("Buy tokens")}
+            </Link>
+          )}
         </div>
       </div>
 

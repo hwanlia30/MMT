@@ -211,7 +211,10 @@ export function SubmissionForm({
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white p-4 text-sm">
         <span>
           {t("Each teacher sets their price by recording length (1 token = ₩100).")}{" "}
-          {t("You have {tokens}.", { tokens: tokenText(balance, t) })}
+          {t("You have {tokens}.", { tokens: tokenText(balance, t) })}{" "}
+          <Link href="/tokens" target="_blank" className="font-medium underline">
+            {t("Buy tokens")}
+          </Link>
         </span>
         <Link href="/teachers" target="_blank" className="underline">
           {t("Browse musicians")}
@@ -429,7 +432,19 @@ export function SubmissionForm({
         </label>
       )}
 
-      {error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+      {error && (
+        <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">
+          {error}
+          {/token/i.test(error) || /토큰/.test(error) ? (
+            <>
+              {" "}
+              <Link href="/tokens" target="_blank" className="font-medium underline">
+                {t("Buy tokens")}
+              </Link>
+            </>
+          ) : null}
+        </p>
+      )}
 
       {phase.name === "uploading" && (
         <div className="space-y-2 rounded-lg border border-zinc-200 bg-white p-4 text-sm">

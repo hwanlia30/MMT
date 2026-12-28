@@ -106,7 +106,9 @@ Everything else happens on the **Admin** page (`/admin`):
 - **Library:** publish or reject (with a note) each video a teacher uploads.
 - **Reports:** record an outcome. *Content removed* on a library video hides it;
   *Account suspended* suspends the reported person.
-- **Matches:** every "continue with this teacher", with both people's emails.
+- **Matches:** every "continue with this teacher" (in-app chat or outside the app), with
+  both people's emails.
+- **Under 18:** students who said they are under 18 are marked; you can change the mark.
 - **Verification:** approve (after checking identity; only the date is kept) or reject
   (with a reason) teachers' requests, remove badges, and edit the list of well-known
   orchestras. Proof documents are deleted once you decide.
@@ -128,6 +130,7 @@ Everything works without these; each one turns a feature on.
 | `CRON_SECRET` | Protects `/api/cron`, the hourly jobs: missed-deadline refunds, due-soon emails and badge reminders. | Any long random text. Locally run `npm run cron`, or press *Run scheduled jobs now* on the admin page. When hosted, call `/api/cron` hourly with `Authorization: Bearer <CRON_SECRET>` (Vercel Cron sends this itself). |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | Where emails are sent from when hosted. | The same SMTP provider you set up for Supabase Auth. Locally nothing is needed: emails land in <http://127.0.0.1:54324>. |
 | `SITE_URL` | The address used in email links. | Your domain, e.g. `https://virtuosoconnect.kr`. |
+| `NEXT_PUBLIC_TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY` | Students buy token packs (₩10,000 / ₩30,000 / ₩50,000, set in `src/lib/tokens.ts`) on `/tokens` with the Toss Payments widget. The server checks the amount against the order, confirms each payment with Toss using the secret key, then adds the tokens once per payment. Test keys (`test_…`) move no real money and show a "Test mode" banner. Without keys, admins still grant tokens by hand. | <https://developers.tosspayments.com> → sign in → *내 개발정보* (API keys) → **결제위젯 연동 키** (widget keys): client key `test_gck_…`, secret key `test_gsk_…`. The secret key is server-only. |
 | `EXCHANGE_RATES_URL` | Where daily exchange rates come from (for "≈ $21 (charged as ₩29,000)"). | Optional: the default, open.er-api.com, needs no key. |
 
 Interface text lives in `src/lib/i18n/ko.ts` (English → Korean). `npm run i18n:check`
@@ -138,7 +141,7 @@ lists any `t("…")` string that has no Korean yet.
 Supabase's **free plan caps each uploaded file at 50 MB**, which is roughly one minute of
 phone video. Uploads up to 2 GB need the **Pro plan**: then raise the limit under
 *Storage → Settings → Upload file size limit*. The free plan is fine for testing with
-short clips.
+short clips. The same cap applies to videos sent in chat (up to 15 minutes and 500 MB on Pro).
 
 ## How the code is organized
 

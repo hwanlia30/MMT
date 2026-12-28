@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { notifyNewRequest, notifyParentOffsite } from "@/lib/notify";
+import { tokenError } from "@/lib/tokens";
 import { createClient } from "@/lib/supabase/server";
 
 export async function rateCritique(requestId: string, rating: number, comment: string) {
@@ -58,7 +59,7 @@ export async function resendToTeacher(formData: FormData) {
   if (!req) redirect("/critiques");
   if (!instructorId) back("error", "Choose a teacher.");
   const { data, error } = await supabase.rpc("resend_to_teacher", { p_request_id: requestId, p_instructor_id: instructorId });
-  if (error) back("error", error.message);
+  if (error) back("error", tokenError(error.message));
   after(() => notifyNewRequest(data as string));
   revalidatePath("/submissions/[id]", "page");
   back("message", "Sent to the new teacher. Their critique is due within 5 business days.");

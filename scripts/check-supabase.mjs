@@ -55,7 +55,7 @@ const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 const anon = createClient(url, publishable, opts);
 // Teachers' prices, links and busy dates are for signed-in people only.
 await readAll(anon, "signed out", {
-  allowDenied: ["translations", "verification_requests", "teacher_prices", "teacher_links", "instructor_busy_dates", "teacher_contacts", "conversations", "messages", "user_blocks", "guardian_links"],
+  allowDenied: ["translations", "verification_requests", "teacher_prices", "teacher_links", "instructor_busy_dates", "teacher_contacts", "conversations", "messages", "user_blocks", "guardian_links", "token_orders"],
 });
 console.log("Functions signed out:");
 report("teacher_badges()", (await anon.rpc("teacher_badges")).error);

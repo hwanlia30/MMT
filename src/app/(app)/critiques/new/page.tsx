@@ -66,8 +66,11 @@ async function NewCritique({ searchParams }: Pick<PageProps<"/critiques/new">, "
     return (
       <div className="rounded-lg border border-zinc-200 bg-white p-6 text-sm">
         <p className="font-medium">{t("You need tokens to request a critique.")}</p>
-        <p className="mt-1 text-zinc-600">
-          {t("During the pilot, tokens are added by the VirtuosoConnect team. Your free account still lets you look at musicians' portfolios.")}{" "}
+        <Link href="/tokens" className="btn-press mt-3 inline-block rounded-md bg-zinc-900 px-4 py-2 font-medium text-white hover:bg-zinc-700">
+          {t("Buy tokens")}
+        </Link>
+        <p className="mt-3 text-zinc-600">
+          {t("Your free account still lets you look at musicians' portfolios.")}{" "}
           <Link href="/teachers" className="underline">
             {t("Browse musicians")}
           </Link>

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getT } from "@/lib/i18n/server";
 import { getFx } from "@/lib/currency-server";
 import { Won } from "@/components/pricing/Won";
@@ -53,9 +54,14 @@ export async function MissedDeadline({
               </label>
             );
           })}
-          <button className="btn-press rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700">
-            {t("Send to this teacher")}
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button className="btn-press rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700">
+              {t("Send to this teacher")}
+            </button>
+            <Link href="/tokens" className="text-sm underline">
+              {t("Need more tokens? Buy tokens")}
+            </Link>
+          </div>
         </form>
       )}
     </section>
