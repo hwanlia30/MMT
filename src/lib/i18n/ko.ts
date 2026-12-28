@@ -729,4 +729,6 @@ export const ko: Record<string, string> = {
   "Only a request whose deadline was missed can be sent to another teacher.": "마감을 넘긴 요청만 다른 선생님께 보낼 수 있습니다.",
   "This recording has already been sent to another teacher.": "이 녹음은 이미 다른 선생님께 보냈습니다.",
   "Choose a different teacher.": "다른 선생님을 선택하세요.",
+  "minutes at most": "분 이내",
+  "Per recording": "녹음 1개당",
 };

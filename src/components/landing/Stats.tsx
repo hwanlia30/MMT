@@ -9,7 +9,7 @@ import { useReduceMotion } from "./useReduceMotion";
 // Edit these numbers freely.
 const STATS = [
   { value: 5, label: "instruments", note: "Violin, viola, cello, piano and voice" },
-  { value: 15, label: "minute recordings", note: "Play straight through, as in the real audition" },
+  { value: 15, label: "minutes at most", note: "Per recording" },
   { value: 5, label: "business days", note: "From sending to your critique" },
 ];
 
