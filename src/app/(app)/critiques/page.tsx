@@ -39,6 +39,7 @@ async function Critiques({ searchParams }: Pick<PageProps<"/critiques">, "search
   const { profile } = await getCurrentUser();
   if (!profile) redirect("/login");
   if (profile.role === "admin") redirect("/admin");
+  if (profile.role === "parent") redirect("/");
   const { delivered } = await searchParams;
   return profile.role === "instructor" ? <InstructorQueue delivered={Boolean(delivered)} /> : <StudentSubmissions />;
 }
@@ -128,9 +129,11 @@ async function StudentSubmissions() {
 async function InstructorQueue({ delivered }: { delivered: boolean }) {
   const t = await getT();
   const supabase = await createClient();
-  const [{ data, error }, { data: matches }, { data: priced }] = await Promise.all([
+  const [{ data, error }, { data: matches }, { data: offsite }, { data: priced }] = await Promise.all([
     supabase.rpc("instructor_requests"),
     supabase.rpc("list_matches"),
+    // How to reach students who continue outside the app (a parent for under-18s).
+    supabase.rpc("offsite_students"),
     // What each request was sold for (teachers can read their own requests).
     supabase.from("critique_requests").select("id, price_won, length_minutes"),
   ]);
@@ -143,7 +146,10 @@ async function InstructorQueue({ delivered }: { delivered: boolean }) {
   const requests = (data ?? []) as InstructorRequest[];
   const open = requests.filter((r) => ACTIVE.includes(r.status));
   const done = requests.filter((r) => !ACTIVE.includes(r.status));
-  const students = (matches ?? []) as { id: number; created_at: string; mode: "chat" | "outside"; student_name: string | null }[];
+  const students = (matches ?? []) as { id: number; created_at: string; mode: "chat" | "outside"; student_id: string; student_name: string | null }[];
+  const offsiteOf = new Map(
+    ((offsite ?? []) as { student_id: string; is_minor: boolean; approved: boolean; parent_name: string | null; parent_email: string | null }[]).map((o) => [o.student_id, o]),
+  );
 
   return (
     <>
@@ -221,8 +227,21 @@ async function InstructorQueue({ delivered }: { delivered: boolean }) {
             <li key={m.id} className="flex flex-wrap justify-between gap-2 p-4 text-sm">
               <span className="font-medium">{m.student_name ?? t("Student")}</span>
               <span className="text-zinc-600">
-                {m.mode === "outside" ? t("Outside the app") : t("On VirtuosoConnect")} · {t("since {date}", { date: formatKst(m.created_at, t.locale) })}
+                {m.mode === "outside" ? t("Outside the app") : t("On VirtuosoConnect")} · {t("since {date}", { date: formatKst(m.created_at, t.locale) })} ·{" "}
+                <Link href={`/messages?with=${m.student_id}`} className="underline">
+                  {t("Chat")}
+                </Link>
               </span>
+              {m.mode === "outside" && offsiteOf.get(m.student_id)?.is_minor && (
+                <span className="w-full text-xs text-zinc-600">
+                  {offsiteOf.get(m.student_id)?.approved
+                    ? t("Under 18: contact their parent or guardian, {name} ({email}).", {
+                        name: offsiteOf.get(m.student_id)?.parent_name ?? t("Parent"),
+                        email: offsiteOf.get(m.student_id)?.parent_email ?? "",
+                      })
+                    : t("Under 18: waiting for their parent or guardian to approve. Keep using the in-app chat until then.")}
+                </span>
+              )}
             </li>
           ))}
         </ul>

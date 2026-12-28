@@ -29,6 +29,17 @@ export async function setRole(formData: FormData) {
   revalidatePath("/admin");
 }
 
+// Whether a student is under 18 (they set it themselves at sign-up).
+export async function setMinor(formData: FormData) {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_set_minor", {
+    p_user_id: String(formData.get("user_id")),
+    p_minor: formData.get("minor") === "true",
+  });
+  if (error) throw new Error(error.message);
+  revalidatePath("/admin");
+}
+
 export async function changeCredits(formData: FormData) {
   const amount = Number(formData.get("amount"));
   // 1 token = ₩100, so 20,000 tokens is ₩2,000,000.

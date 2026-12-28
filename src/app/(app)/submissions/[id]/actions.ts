@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { notifyNewRequest } from "@/lib/notify";
+import { notifyNewRequest, notifyParentOffsite } from "@/lib/notify";
 import { createClient } from "@/lib/supabase/server";
 
 export async function rateCritique(requestId: string, rating: number, comment: string) {
@@ -24,6 +24,19 @@ export async function chooseHowToContinue(requestId: string, choice: "chat" | "o
   const { error } = await supabase.rpc("choose_how_to_continue", { p_request_id: requestId, p_choice: choice });
   revalidatePath("/submissions/[id]", "page");
   if (error || choice !== "outside") return { error: error?.message ?? null, contact: null };
+  // Under 18: ask the parent (or invite them if they have no account yet).
+  const { data: claims } = await supabase.auth.getClaims();
+  const me = claims?.claims.sub;
+  const { data: profile } = me ? await supabase.from("profiles").select("is_minor").eq("id", me).single() : { data: null };
+  if (profile?.is_minor) {
+    const { data: req } = await supabase
+      .from("critique_requests")
+      .select("instructor:profiles!critique_requests_instructor_id_fkey(display_name)")
+      .eq("id", requestId)
+      .single<{ instructor: { display_name: string | null } | null }>();
+    after(() => notifyParentOffsite(me!, req?.instructor?.display_name ?? "your teacher"));
+    return { error: null, contact: null };
+  }
   // The teacher's contact, now that the student chose "outside".
   const { data: r } = await supabase.from("critique_requests").select("instructor_id").eq("id", requestId).single();
   const { data } = r?.instructor_id

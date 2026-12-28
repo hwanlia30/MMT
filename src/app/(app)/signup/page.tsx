@@ -13,6 +13,10 @@ const choices = [
     href: "/signup/teacher",
     title: "I'm a teacher",
     text: "Show how you play and teach. Critique students who choose you.",
+  },  {
+    href: "/signup/parent",
+    title: "I'm a parent or guardian",
+    text: "Link to your child's account if they are under 18.",
   },
 ];
 
@@ -27,7 +31,7 @@ export default async function SignupPage() {
         <h1 className="text-3xl font-extrabold tracking-tight">{t("Create a free account")}</h1>
         <p className="text-zinc-600">{t("Which describes you?")}</p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
         {choices.map((c) => (
           <Link
             key={c.href}

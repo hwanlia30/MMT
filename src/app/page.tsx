@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { ParentHome } from "@/components/parent/ParentHome";
 import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -64,7 +65,13 @@ async function HomeFor({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
     <>
       <SiteHeader />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
-        {profile.role === "instructor" ? <TeacherDashboard profile={profile} /> : <HomeScreen profile={profile} />}
+        {profile.role === "instructor" ? (
+          <TeacherDashboard profile={profile} />
+        ) : profile.role === "parent" ? (
+          <ParentHome profile={profile} searchParams={searchParams} />
+        ) : (
+          <HomeScreen profile={profile} />
+        )}
       </main>
     </>
   );

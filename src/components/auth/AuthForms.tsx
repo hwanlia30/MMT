@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MinorFields } from "./MinorFields";
 import { getT } from "@/lib/i18n/server";
 import { redirect } from "next/navigation";
 import { signIn, signUp } from "@/app/(app)/login/actions";
@@ -70,16 +71,19 @@ export async function SignInForm({ nextField }: { nextField: React.ReactNode }) 
   );
 }
 
-// The role is fixed by the page (student or teacher sign-up).
-export async function SignUpForm({ role }: { role: "student" | "instructor" }) {
+// The role is fixed by the page (student, teacher or parent sign-up).
+export async function SignUpForm({ role, email }: { role: "student" | "instructor" | "parent"; email?: string }) {
   const t = await getT();
   return (
     <form action={signUp} className="space-y-3 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
       <input type="hidden" name="role" value={role} />
       <input name="display_name" placeholder={t("Name")} aria-label={t("Name")} autoComplete="name" className={input} />
-      <input name="email" type="email" placeholder={t("Email")} aria-label={t("Email")} autoComplete="email" required className={input} />
+      <input name="email" type="email" defaultValue={email} placeholder={t("Email")} aria-label={t("Email")} autoComplete="email" required className={input} />
       <NewPasswordFields />
-      <button className={button}>{role === "instructor" ? t("Create teacher account") : t("Create student account")}</button>
+      {role === "student" && <MinorFields inputClass={input} />}
+      <button className={button}>
+        {role === "instructor" ? t("Create teacher account") : role === "parent" ? t("Create parent account") : t("Create student account")}
+      </button>
       <p className="text-center text-sm text-zinc-600">
         {t("Already have an account?")}{" "}
         <Link href="/login" className="font-medium text-zinc-900 underline">

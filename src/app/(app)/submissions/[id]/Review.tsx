@@ -29,6 +29,7 @@ export type ReviewCritique = {
   choice: "keep" | "switch" | "chat" | "outside" | null;
   acceptsOffsite: boolean; // the teacher takes students outside the app
   contact: { kind: string; value: string } | null; // only after choosing "outside"
+  minorApproval: "pending" | "approved" | null; // under 18: the parent approves "outside"
   segments: (Segment & { demoUrl: string | null })[];
 };
 
@@ -317,7 +318,11 @@ function TeacherChoice({ c, context }: { c: ReviewCritique; context: ChoiceConte
     return (
       <div className="space-y-1 rounded-md bg-emerald-50 p-3 text-sm text-emerald-900">
         <p>{t("You're continuing with {name} outside the app.", { name: c.teacherName })}</p>
-        {contact ? (
+        {c.minorApproval === "pending" ? (
+          <p>{t("Waiting for your parent or guardian to approve. If they do, the teacher's contact goes to them, not to you.")}</p>
+        ) : c.minorApproval === "approved" ? (
+          <p>{t("Your parent or guardian approved and has the teacher's contact.")}</p>
+        ) : contact ? (
           <p className="font-medium">
             {contactLabel(contact.kind, t)}: <span className="select-all">{contact.value}</span>
           </p>
@@ -357,13 +362,20 @@ function TeacherChoice({ c, context }: { c: ReviewCritique; context: ChoiceConte
           type="button"
           disabled={busy || !c.acceptsOffsite}
           onClick={() => {
-            if (confirm(t("Continue with {name} outside the app? We'll show you their contact.", { name: c.teacherName }))) choose("outside");
+            const ask = c.minorApproval
+              ? t("Continue with {name} outside the app? Because you're under 18, we'll ask your parent or guardian to approve.", { name: c.teacherName })
+              : t("Continue with {name} outside the app? We'll show you their contact.", { name: c.teacherName });
+            if (confirm(ask)) choose("outside");
           }}
           className={`${option} border-zinc-200`}
         >
           <span className="font-semibold">{t("Continue outside the app")}</span>
           <span className="text-xs text-zinc-600">
-            {c.acceptsOffsite ? t("We share the teacher's contact with you.") : t("This teacher only continues on VirtuosoConnect.")}
+            {!c.acceptsOffsite
+              ? t("This teacher only continues on VirtuosoConnect.")
+              : c.minorApproval
+                ? t("Needs your parent or guardian's approval; the contact goes to them.")
+                : t("We share the teacher's contact with you.")}
           </span>
         </button>
         <button

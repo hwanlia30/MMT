@@ -51,7 +51,9 @@ async function Messages({ searchParams }: Pick<PageProps<"/messages">, "searchPa
   if (conversations.length === 0) {
     return (
       <p className="rounded-lg border border-zinc-200 bg-white p-6 text-sm text-zinc-600">
-        {profile.role === "instructor"
+        {profile.role === "parent"
+          ? t("No chats yet. Your child's chats with their teachers appear here once your accounts are linked.")
+          : profile.role === "instructor"
           ? t("No chats yet. When a student chooses to continue with you after a critique, your chat appears here.")
           : t("No chats yet. After a critique, choose \"Continue on VirtuosoConnect\" to chat with that teacher.")}
       </p>

@@ -30,7 +30,7 @@ export async function createClient() {
 
 export type Profile = {
   id: string;
-  role: "student" | "instructor" | "admin";
+  role: "student" | "instructor" | "admin" | "parent";
   display_name: string | null;
 };
 

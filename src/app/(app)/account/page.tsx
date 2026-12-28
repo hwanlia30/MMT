@@ -12,7 +12,7 @@ import { PriceEditor } from "@/components/pricing/PriceEditor";
 import type { TeacherPrices } from "@/lib/pricing";
 import { CRITIQUE_LANGUAGES, MAX_EDUCATION, MAX_LINKS, parseEducation } from "@/lib/profile";
 import { Verification } from "./Verification";
-import { saveOffsite } from "./actions";
+import { saveOffsite, setGuardian } from "./actions";
 import { addPerformanceLink, removePerformanceLink, savePrices, updateProfile } from "./actions";
 
 const field = "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm";
@@ -250,6 +250,9 @@ async function Account() {
             <p className="text-sm text-zinc-600">
               {t("After your critique, a student can choose to continue outside VirtuosoConnect. Your contact is never public: it's shown only to a student who picks that option, and only if you accept.")}
             </p>
+            <p className="mt-2 rounded-md bg-amber-50 p-2 text-xs text-amber-950">
+              {t("Keep lessons professional and keep messages on the platform where possible. For students under 18, a parent or guardian approves first and you get their contact, not the child's.")}
+            </p>
           </div>
           <form action={saveOffsite} className="space-y-3">
             <label className="flex items-center gap-2 text-sm">
@@ -271,6 +274,8 @@ async function Account() {
 
       {me.role === "instructor" && <Verification userId={me.id} />}
 
+      {me.role === "student" && <Guardian studentId={me.id} />}
+
       {me.role === "student" && (
         <section className="space-y-2">
           <h2 className="font-semibold">{t("Teachers you chose to continue with")}</h2>
@@ -291,5 +296,51 @@ async function Account() {
         </section>
       )}
     </>
+  );
+}
+
+// Students under 18 have a parent or guardian, who links a parent account
+// with the email given here.
+async function Guardian({ studentId }: { studentId: string }) {
+  const t = await getT();
+  const supabase = await createClient();
+  const [{ data: me }, { data: link }] = await Promise.all([
+    supabase.from("profiles").select("is_minor").eq("id", studentId).single(),
+    supabase.from("guardian_links").select("guardian_email, parent_id, linked_at").eq("student_id", studentId).maybeSingle(),
+  ]);
+  const linked = !!link?.parent_id;
+  return (
+    <section id="guardian" className="space-y-3 rounded-lg border border-zinc-200 bg-white p-6">
+      <h2 className="font-semibold">{t("Parent or guardian")}</h2>
+      {linked ? (
+        <p className="text-sm text-zinc-700">
+          {t("Linked to {email}. They can read your chats and approve contacting a teacher outside the app.", { email: link!.guardian_email })}
+        </p>
+      ) : (
+        <>
+          <p className="text-sm text-zinc-600">
+            {me?.is_minor
+              ? link
+                ? t("We invited {email}. Once they create a parent account with that email, your accounts are linked.", { email: link.guardian_email })
+                : t("You're under 18. Add your parent or guardian's email so we can invite them.")
+              : t("If you're under 18, add your parent or guardian's email. They can read your chats, and they approve before you contact a teacher outside the app.")}
+          </p>
+          <form action={setGuardian} className="flex flex-wrap gap-2">
+            <input
+              name="guardian_email"
+              type="email"
+              required
+              defaultValue={link?.guardian_email ?? ""}
+              placeholder={t("Parent or guardian's email")}
+              aria-label={t("Parent or guardian's email")}
+              className={`${field} max-w-sm`}
+            />
+            <button className="btn-press rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700">
+              {me?.is_minor ? t("Send the invitation") : t("I'm under 18: invite them")}
+            </button>
+          </form>
+        </>
+      )}
+    </section>
   );
 }

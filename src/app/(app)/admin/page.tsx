@@ -25,6 +25,7 @@ import {
   resolveReport,
   reviewLibraryVideo,
   setRole,
+  setMinor,
   setSuspended,
 } from "./actions";
 import { Verifications } from "./Verifications";
@@ -89,7 +90,7 @@ async function Console() {
   if (profile.role !== "admin") return <p className="text-sm text-zinc-600">Admins only.</p>;
 
   const supabase = await createClient();
-  const [requests, users, pending, reports, matches, log, instruments] = await Promise.all([
+  const [requests, users, minorRows, pending, reports, matches, log, instruments] = await Promise.all([
     supabase
       .from("critique_requests")
       .select(REQUEST_SELECT)
@@ -97,6 +98,7 @@ async function Console() {
       .order("created_at")
       .returns<RequestRow[]>(),
     supabase.rpc("admin_list_users"),
+    supabase.from("profiles").select("id").eq("is_minor", true),
     supabase
       .from("library_videos")
       .select(LIBRARY_SELECT)
@@ -113,6 +115,7 @@ async function Console() {
   const people = (users.data ?? []) as UserRow[];
   const nameOf = new Map(people.map((u) => [u.id, u.display_name || u.email]));
   const instrumentName = new Map((instruments.data ?? []).map((i) => [i.id, i.name]));
+  const minors = new Set((minorRows.data ?? []).map((m) => m.id as string));
   const instructors = people.filter((u) => u.role === "instructor" && !u.suspended);
   const openReports = (reports.data ?? []).filter((r) => r.status === "open");
   const doneReports = (reports.data ?? []).filter((r) => r.status !== "open").slice(0, 10);
@@ -300,6 +303,14 @@ async function Console() {
                           ? (MUSICIAN_TYPES.find(([v]) => v === u.musician_type)?.[1] ?? "")
                           : ""}
                     </div>
+                    {u.role === "student" && (
+                      <form action={setMinor} className="mt-1 flex items-center gap-2 text-xs">
+                        <input type="hidden" name="user_id" value={u.id} />
+                        <input type="hidden" name="minor" value={String(!minors.has(u.id))} />
+                        {minors.has(u.id) && <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-900">under 18</span>}
+                        <button className="text-zinc-500 underline">{minors.has(u.id) ? "Mark 18 or older" : "Mark under 18"}</button>
+                      </form>
+                    )}
                   </td>
                   <td className="p-3">
                     {u.id === profile.id ? (
@@ -312,6 +323,7 @@ async function Console() {
                         <select name="role" defaultValue={u.role} className={small}>
                           <option value="student">Student</option>
                           <option value="instructor">Teacher</option>
+                          <option value="parent">Parent</option>
                           <option value="admin">Admin</option>
                         </select>
                         <button className={button}>Save</button>

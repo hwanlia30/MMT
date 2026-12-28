@@ -55,7 +55,7 @@ const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 const anon = createClient(url, publishable, opts);
 // Teachers' prices, links and busy dates are for signed-in people only.
 await readAll(anon, "signed out", {
-  allowDenied: ["translations", "verification_requests", "teacher_prices", "teacher_links", "instructor_busy_dates", "teacher_contacts", "conversations", "messages", "user_blocks"],
+  allowDenied: ["translations", "verification_requests", "teacher_prices", "teacher_links", "instructor_busy_dates", "teacher_contacts", "conversations", "messages", "user_blocks", "guardian_links"],
 });
 console.log("Functions signed out:");
 report("teacher_badges()", (await anon.rpc("teacher_badges")).error);
@@ -88,7 +88,7 @@ if (email && password) {
     console.log(`\nSigned in as ${email} (${role}).`);
     await readAll(user, "signed in", { allowDenied: ["translations"] });
     console.log("Functions signed in:");
-    for (const f of ["credit_balance", "instructor_ratings", "teacher_summaries", "teacher_badges", "list_matches", "is_admin", "unread_message_count", "list_conversations"]) {
+    for (const f of ["credit_balance", "instructor_ratings", "teacher_summaries", "teacher_badges", "list_matches", "is_admin", "unread_message_count", "list_conversations", "my_children", "claim_guardian_links", "parent_offsite_requests", "offsite_students"]) {
       report(`${f}()`, (await user.rpc(f)).error);
     }
     report("teacher_accepts_offsite()", (await user.rpc("teacher_accepts_offsite", { p_instructor_id: me })).error);

@@ -91,7 +91,7 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
       .eq("submission_id", id)
       .order("created_at")
       .returns<RequestWithCritique[]>(),
-    supabase.from("matches").select("instructor_id, mode"),
+    supabase.from("matches").select("instructor_id, mode, parent_approved_at"),
     supabase.rpc("credit_balance"),
   ]);
   const teacherIds = [...new Set((requests ?? []).map((r) => r.instructor?.id).filter((x): x is string => !!x))];
@@ -123,6 +123,11 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
   ]);
   const demoUrl = new Map((demos.data ?? []).map((d) => [d.path, d.signedUrl]));
   const modeOf = new Map((matches ?? []).map((m) => [m.instructor_id as string, m.mode as "chat" | "outside"]));
+  const approvedOf = new Map((matches ?? []).map((m) => [m.instructor_id as string, !!m.parent_approved_at]));
+  // Under 18: "outside the app" waits for a parent, and the contact goes to them.
+  const { data: claims } = await supabase.auth.getClaims();
+  const { data: me } = await supabase.from("profiles").select("is_minor").eq("id", claims?.claims.sub ?? "").maybeSingle();
+  const isMinor = !!me?.is_minor;
   // Whether each teacher takes students outside the app, and (only where the
   // student chose that) their contact.
   const [offsite, contacts] = await Promise.all([
@@ -156,6 +161,7 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
       rating: c?.rating ?? null,
       ratingComment: c?.rating_comment ?? null,
       matchMode: r.instructor ? (modeOf.get(r.instructor.id) ?? null) : null,
+      minorApproval: !isMinor ? null : r.instructor && approvedOf.get(r.instructor.id) ? "approved" : "pending",
       acceptsOffsite: r.instructor ? (acceptsOffsite.get(r.instructor.id) ?? false) : false,
       contact: r.instructor ? (contactOf.get(r.instructor.id) ?? null) : null,
       choice: r.student_choice,

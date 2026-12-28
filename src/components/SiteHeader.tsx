@@ -44,6 +44,11 @@ const TABS = {
     { href: "/critiques", label: "My critiques" },
     { href: "/messages", label: "Messages" },
   ],
+  parent: [
+    { href: "/", label: "Home", exact: true },
+    { href: "/messages", label: "Children's chats" },
+    { href: "/account", label: "Profile" },
+  ],
   admin: [
     { href: "/library", label: "Library" },
     { href: "/teachers", label: "Musicians" },
@@ -74,7 +79,7 @@ async function UserMenu() {
         <Link href="/account" className={link}>
           {profile.display_name || email}
           <span className="ml-2 rounded bg-zinc-100 px-2 py-0.5 text-xs">
-            {t(profile.role === "instructor" ? "teacher" : profile.role)}
+            {t(profile.role === "instructor" ? "teacher" : profile.role === "parent" ? "parent or guardian" : profile.role)}
           </span>
         </Link>
         <form action={signOut}>

@@ -44,3 +44,16 @@ export async function emailUser(userId: string, email: Email) {
     return false;
   }
 }
+
+// For an address that may not have an account yet (a parent invitation).
+export async function emailAddress(to: string, email: Email) {
+  const send = mailer();
+  if (!send) return false;
+  try {
+    await send.sendMail({ from, to, subject: email.subject, text: `${email.ko}\n\n---\n\n${email.en}\n` });
+    return true;
+  } catch (e) {
+    console.error("Email not sent:", (e as Error).message);
+    return false;
+  }
+}

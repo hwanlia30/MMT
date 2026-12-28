@@ -12,7 +12,7 @@ export async function SignupLanding({
   points,
   searchParams,
 }: {
-  role: "student" | "instructor";
+  role: "student" | "instructor" | "parent";
   title: string;
   intro: string;
   points: string[];
@@ -43,7 +43,7 @@ export async function SignupLanding({
         <Suspense>
           <StatusMessages searchParams={searchParams} />
         </Suspense>
-        <SignUpForm role={role} />
+        <SignUpForm role={role} email={typeof (await searchParams).email === "string" ? ((await searchParams).email as string) : undefined} />
       </div>
     </div>
   );

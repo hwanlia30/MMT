@@ -3,12 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { inviteGuardian } from "@/lib/notify";
 import { isCountry } from "@/lib/currency";
 import { getT } from "@/lib/i18n/server";
 import { COOKIE_MAX_AGE, COUNTRY_COOKIE } from "@/lib/i18n/config";
 import { PRICE_TIERS, priceProblem } from "@/lib/pricing";
 import { CRITIQUE_LANGUAGES, MAX_EDUCATION, safeLink } from "@/lib/profile";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 
 // Users edit only these columns of their own profile (the database grants no others).
 export async function updateProfile(formData: FormData) {
@@ -140,4 +142,19 @@ export async function saveOffsite(formData: FormData) {
   if (error) back("error", "Could not save. Only teachers can set this.");
   revalidatePath("/account");
   back("message", "Saved.");
+}
+
+// A student under 18 names a parent or guardian, who gets an invitation to
+// create a linked parent account. Saying you're under 18 can only be undone
+// by an admin.
+export async function setGuardian(formData: FormData) {
+  const back = (kind: string, text: string): never => redirect(`/account?${kind}=${encodeURIComponent(text)}#guardian`);
+  const email = String(formData.get("guardian_email") ?? "").trim().toLowerCase();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_guardian_email", { p_email: email });
+  if (error) back("error", error.message);
+  const { profile } = await getCurrentUser();
+  after(() => inviteGuardian(email, profile?.display_name ?? ""));
+  revalidatePath("/account");
+  back("message", "Invitation sent.");
 }

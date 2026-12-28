@@ -1,4 +1,4 @@
-import { SITE_URL, emailUser } from "@/lib/email";
+import { SITE_URL, emailAddress, emailUser } from "@/lib/email";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // The emails people get. Each has Korean first, then English (see email.ts).
@@ -87,5 +87,32 @@ export async function notifyMissed(requestId: string, tokens: number) {
     subject: `Missed deadline / 마감을 넘긴 요청: ${r.piece}`,
     ko: `학생 ${r.student_code}의 피드백이 마감을 넘겨 요청이 취소되었고 학생에게 환불되었습니다.`,
     en: `The critique for student ${r.student_code} passed its deadline, so the request was cancelled and the student was refunded.`,
+  });
+}
+
+// To the parent or guardian a student under 18 named at sign-up.
+export async function inviteGuardian(guardianEmail: string, studentName: string) {
+  const link = `${SITE_URL}/signup/parent?email=${encodeURIComponent(guardianEmail)}`;
+  const name = studentName || "Your child";
+  await emailAddress(guardianEmail, {
+    subject: "VirtuosoConnect: please create a parent account / 보호자 계정을 만들어 주세요",
+    ko: `${studentName || "자녀"} 학생이 VirtuosoConnect에 가입하면서 보호자로 이 이메일을 적었습니다.\n만 18세 미만 학생은 보호자 계정이 연결되어야 합니다. 보호자는 자녀의 채팅을 읽을 수 있고, 앱 밖에서 선생님과 연락하려면 보호자의 승인이 필요합니다.\n\n이 이메일로 보호자 계정을 만들어 주세요:\n${link}`,
+    en: `${name} signed up for VirtuosoConnect and gave this email for their parent or guardian.\nStudents under 18 need a linked parent account. You can read their chats, and they need your approval to contact a teacher outside the app.\n\nCreate a parent account with this email:\n${link}`,
+  });
+}
+
+// To a linked parent, when their child asks to continue with a teacher
+// outside the app.
+export async function notifyParentOffsite(studentId: string, teacherName: string) {
+  const admin = createAdminClient();
+  if (!admin) return;
+  const { data: link } = await admin.from("guardian_links").select("parent_id, guardian_email").eq("student_id", studentId).maybeSingle();
+  const { data: child } = await admin.from("profiles").select("display_name").eq("id", studentId).maybeSingle();
+  if (!link) return;
+  if (!link.parent_id) return inviteGuardian(link.guardian_email, child?.display_name ?? "");
+  await emailUser(link.parent_id, {
+    subject: "VirtuosoConnect: your approval is needed / 보호자 승인이 필요합니다",
+    ko: `${child?.display_name ?? "자녀"} 학생이 ${teacherName} 선생님과 앱 밖에서 계속 배우고 싶어 합니다.\n승인하면 선생님의 연락처가 자녀가 아닌 보호자님께 전달됩니다.\n\n${SITE_URL}/`,
+    en: `${child?.display_name ?? "Your child"} would like to continue with ${teacherName} outside the app.\nIf you approve, the teacher's contact goes to you, not your child.\n\n${SITE_URL}/`,
   });
 }
