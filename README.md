@@ -88,12 +88,17 @@ local mail viewer at <http://127.0.0.1:54324>.
 ### Running the pilot
 
 **Make yourself the admin (once).** Sign up in the app, then run this in the Supabase
-*SQL Editor* with your email:
+*SQL Editor* (local Studio: <http://127.0.0.1:54323> → SQL Editor) with your email. It is
+also in `supabase/snippets/make_admin.sql`:
 
 ```sql
-update public.profiles set role = 'admin'
-where id = (select id from auth.users where email = 'you@example.com');
+update public.profiles
+set role = 'admin'
+where id = (select id from auth.users where lower(email) = lower('you@example.com'))
+returning id, role, display_name;
 ```
+
+One row back means it worked. Sign out and in again to see the **Admin** tab.
 
 Everything else happens on the **Admin** page (`/admin`):
 
