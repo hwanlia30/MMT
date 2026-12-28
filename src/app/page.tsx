@@ -6,7 +6,7 @@ import { LandingPage } from "@/components/landing/LandingPage";
 import { SiteHeader } from "@/components/SiteHeader";
 import { TeacherDashboard } from "@/components/teacher/TeacherDashboard";
 import { SetupNotice } from "@/components/SetupNotice";
-import { KEEP_LEARNING_CRITIQUES, PRICE_TIERS, tokenText, tokensFor } from "@/lib/pricing";
+import { PRICE_TIERS, tokenText, tokensFor } from "@/lib/pricing";
 import type { T } from "@/lib/i18n/translate";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { createClient, getCurrentUser, type Profile } from "@/lib/supabase/server";
@@ -33,7 +33,7 @@ const plans = (t: T) => [
   },
   {
     name: t("Keep learning"),
-    price: t("{n} critiques' price", { n: KEEP_LEARNING_CRITIQUES }),
+    price: t("Free"),
     title: t("Keep learning with one teacher"),
     text: t("After their critique, tell us if the teacher is right for you. Keep them, or try someone else with a new critique."),
     href: "/critiques",

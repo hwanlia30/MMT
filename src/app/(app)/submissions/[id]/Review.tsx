@@ -7,7 +7,7 @@ import { useRef, useState } from "react";
 import { ReportButton } from "@/components/ReportButton";
 import { VideoPlayer, type VideoPlayerHandle } from "@/components/VideoPlayer";
 import { STATUS_LABELS, focusLabel, formatKst } from "@/lib/critiques";
-import { KEEP_LEARNING_CRITIQUES, tokenText } from "@/lib/pricing";
+import { tokenText } from "@/lib/pricing";
 import { minutesText } from "@/lib/profile";
 import { TAG_COLORS, UNTAGGED_COLOR, formatRange, isPoint, type Segment } from "@/lib/segments";
 import { withdrawRequest } from "@/app/(app)/critiques/actions";
@@ -28,7 +28,6 @@ export type ReviewCritique = {
   ratingComment: string | null;
   matched: boolean;
   choice: "keep" | "switch" | null;
-  keepTokens: number | null; // tokens to keep learning with this teacher
   segments: (Segment & { demoUrl: string | null })[];
 };
 
@@ -276,8 +275,7 @@ function Rating({ c }: { c: ReviewCritique }) {
 
 
 // After trying a teacher, the student says whether to keep learning with them.
-// Keeping them costs KEEP_LEARNING_CRITIQUES times their price for this
-// recording's length; trying someone else is a new critique at their price.
+// Keeping them is free; trying someone else is a new critique at their price.
 function TeacherChoice({ c, context }: { c: ReviewCritique; context: ChoiceContext }) {
   const t = useT();
   const [choice, setChoice] = useState<"keep" | "switch" | null>(c.matched ? "keep" : c.choice);
@@ -307,23 +305,17 @@ function TeacherChoice({ c, context }: { c: ReviewCritique; context: ChoiceConte
     );
   }
 
-  const keep = c.keepTokens;
-  const canKeep = keep !== null && context.tokens >= keep;
   return (
     <div className="space-y-2 rounded-md border border-zinc-200 p-3 text-sm">
       <p className="font-medium">{t("Do you want to keep learning with {name}?", { name: c.teacherName })}</p>
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          disabled={busy || !canKeep}
+          disabled={busy}
           onClick={async () => {
             if (
               !confirm(
-                t("Keep learning with {name}? This uses {tokens} ({n} critiques at their price), and we'll share your name and email with them.", {
-                  name: c.teacherName,
-                  tokens: tokenText(keep ?? 0, t),
-                  n: KEEP_LEARNING_CRITIQUES,
-                }),
+                t("Keep learning with {name}? It's free, and we'll share your name and email with them.", { name: c.teacherName }),
               )
             )
               return;
@@ -335,7 +327,7 @@ function TeacherChoice({ c, context }: { c: ReviewCritique; context: ChoiceConte
           }}
           className="rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-white hover:bg-zinc-700 disabled:opacity-40"
         >
-          {t("Yes, keep this teacher ({tokens})", { tokens: keep === null ? t("prices not set") : tokenText(keep, t) })}
+          {t("Yes, keep this teacher")}
         </button>
         <button
           type="button"
@@ -355,7 +347,6 @@ function TeacherChoice({ c, context }: { c: ReviewCritique; context: ChoiceConte
       </div>
       <p className="text-xs text-zinc-500">
         {t("You have {tokens}.", { tokens: tokenText(context.tokens, t) })}
-        {!canKeep && ` ${t("You need more tokens to keep this teacher; ask the VirtuosoConnect team.")}`}
       </p>
       {error && <p className="text-xs text-red-700">{error}</p>}
     </div>

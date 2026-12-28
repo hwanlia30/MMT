@@ -731,4 +731,7 @@ export const ko: Record<string, string> = {
   "Choose a different teacher.": "다른 선생님을 선택하세요.",
   "minutes at most": "분 이내",
   "Per recording": "녹음 1개당",
+  "Keep learning with {name}? It's free, and we'll share your name and email with them.": "{name} 선생님과 계속 배울까요? 무료이며, 선생님께 이름과 이메일이 공유됩니다.",
+  "Yes, keep this teacher": "네, 이 선생님과 계속할게요",
+  "Like their critique? Keep learning with {name}, at no extra cost.": "피드백이 마음에 드셨나요? 추가 비용 없이 {name} 선생님과 계속 배울 수 있어요.",
 };

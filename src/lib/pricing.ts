@@ -8,9 +8,6 @@ export const PLATFORM_FEE = 0.3;
 /** 1 token = 100 won (also won_per_token() in the database). */
 export const WON_PER_TOKEN = 100;
 
-/** Keeping a teacher costs this many critiques at their price for the same length
- *  (also keep_learning_critiques() in the database). */
-export const KEEP_LEARNING_CRITIQUES = 3;
 
 export type LengthMinutes = 5 | 10 | 15;
 

@@ -12,7 +12,6 @@ import { VerifiedBadge } from "@/components/teacher/VerifiedBadge";
 import { ruleMet } from "@/lib/verification";
 import type { TeacherStats } from "@/lib/profile";
 import { formatDuration } from "@/lib/critiques";
-import { KEEP_LEARNING_CRITIQUES } from "@/lib/pricing";
 import { LIBRARY_SELECT, libraryPieceLabel, type LibraryVideo } from "@/lib/library";
 import { busyUntil, formatDay, formatRange, todayKst, upcoming, type BusyRange } from "@/lib/busy";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
@@ -120,7 +119,7 @@ async function Teacher({ params }: Pick<PageProps<"/teachers/[id]">, "params">) 
               {t("Request a critique")}
             </Link>
             <p className="max-w-56 text-xs text-zinc-500">
-              {t("Like their critique? Keep learning with {name} for {n} critiques' price.", { name, n: KEEP_LEARNING_CRITIQUES })}
+              {t("Like their critique? Keep learning with {name}, at no extra cost.", { name })}
             </p>
           </div>
         )}

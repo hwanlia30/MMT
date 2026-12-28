@@ -4,7 +4,6 @@ import { MissedDeadline } from "./MissedDeadline";
 import { getT } from "@/lib/i18n/server";
 import { translateTexts } from "@/lib/machine-translate";
 import { MIN_CRITIQUES_FOR_STATS } from "@/lib/profile";
-import { KEEP_LEARNING_CRITIQUES, lengthFor, priceFor, tokensFor, type TeacherPrices } from "@/lib/pricing";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SetupNotice } from "@/components/SetupNotice";
@@ -95,12 +94,7 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
     supabase.from("matches").select("instructor_id"),
     supabase.rpc("credit_balance"),
   ]);
-  // Keeping a teacher is priced from their current price for this recording's length.
   const teacherIds = [...new Set((requests ?? []).map((r) => r.instructor?.id).filter((x): x is string => !!x))];
-  const { data: prices } = teacherIds.length
-    ? await supabase.from("teacher_prices").select("instructor_id, price_5, price_10, price_15").in("instructor_id", teacherIds).returns<(TeacherPrices & { instructor_id: string })[]>()
-    : { data: [] };
-  const priceOf = new Map((prices ?? []).map((p) => [p.instructor_id, p]));
   const { data: summaries } = await supabase.rpc("teacher_summaries");
   const deliveredBy = new Map(((summaries ?? []) as { instructor_id: string; delivered: number }[]).map((x) => [x.instructor_id, x.delivered]));
 
@@ -148,10 +142,6 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
       ratingComment: c?.rating_comment ?? null,
       matched: !!r.instructor && matched.has(r.instructor.id),
       choice: r.student_choice,
-      keepTokens: (() => {
-        const p = r.instructor ? priceOf.get(r.instructor.id) : undefined;
-        return p && s ? KEEP_LEARNING_CRITIQUES * tokensFor(priceFor(p, lengthFor(s.duration_seconds))) : null;
-      })(),
       segments: (c?.segments ?? [])
         .map(fromRow)
         .sort((a, b) => a.inMs - b.inMs)
