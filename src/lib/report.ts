@@ -2,9 +2,10 @@
 
 import { createClient } from "@/lib/supabase/server";
 
-export type ReportTarget = "critique" | "library_video" | "instructor" | "student";
+export type ReportTarget = "critique" | "library_video" | "instructor" | "student" | "message";
 
-// Anyone signed in can report a critique, library video, teacher or student;
+// Anyone signed in can report a critique, library video, teacher, student or
+// chat message;
 // an admin reviews every report (PRD: reports and safety).
 export async function submitReport(targetType: ReportTarget, targetId: string, reason: string) {
   const supabase = await createClient();

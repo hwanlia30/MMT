@@ -43,7 +43,7 @@ type UserRow = {
 type Report = {
   id: number;
   reporter_id: string;
-  target_type: "critique" | "library_video" | "instructor" | "student";
+  target_type: "critique" | "library_video" | "instructor" | "student" | "message";
   target_id: string;
   reason: string;
   status: string;
@@ -411,5 +411,19 @@ function ReportTarget({ r, nameOf }: { r: Report; nameOf: Map<string, string> })
           student on a request
         </Link>
       );
+    case "message":
+      return <ReportedMessage id={r.target_id} nameOf={nameOf} />;
   }
+}
+
+// Admins can read a chat message only once it has been reported.
+async function ReportedMessage({ id, nameOf }: { id: string; nameOf: Map<string, string> }) {
+  const supabase = await createClient();
+  const { data: m } = await supabase.from("messages").select("sender_id, kind, body, created_at").eq("id", id).maybeSingle();
+  if (!m) return <span>chat message (removed)</span>;
+  return (
+    <span>
+      chat message from {nameOf.get(m.sender_id) ?? "?"}: {m.kind === "text" ? <q>{m.body}</q> : `(${m.kind})`}
+    </span>
+  );
 }

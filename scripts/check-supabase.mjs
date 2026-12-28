@@ -55,7 +55,7 @@ const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 const anon = createClient(url, publishable, opts);
 // Teachers' prices, links and busy dates are for signed-in people only.
 await readAll(anon, "signed out", {
-  allowDenied: ["translations", "verification_requests", "teacher_prices", "teacher_links", "instructor_busy_dates", "teacher_contacts"],
+  allowDenied: ["translations", "verification_requests", "teacher_prices", "teacher_links", "instructor_busy_dates", "teacher_contacts", "conversations", "messages", "user_blocks"],
 });
 console.log("Functions signed out:");
 report("teacher_badges()", (await anon.rpc("teacher_badges")).error);
@@ -67,7 +67,7 @@ if (secret) {
   console.log("Storage buckets:");
   const { data: buckets, error } = await admin.storage.listBuckets();
   report("list buckets", error);
-  for (const b of ["performances", "scores", "demos", "library", "verification-docs"]) {
+  for (const b of ["performances", "scores", "demos", "library", "verification-docs", "chat"]) {
     report(`bucket ${b}`, buckets?.some((x) => x.id === b) ? null : { message: "missing" });
   }
 } else {
@@ -88,7 +88,7 @@ if (email && password) {
     console.log(`\nSigned in as ${email} (${role}).`);
     await readAll(user, "signed in", { allowDenied: ["translations"] });
     console.log("Functions signed in:");
-    for (const f of ["credit_balance", "instructor_ratings", "teacher_summaries", "teacher_badges", "list_matches", "is_admin"]) {
+    for (const f of ["credit_balance", "instructor_ratings", "teacher_summaries", "teacher_badges", "list_matches", "is_admin", "unread_message_count", "list_conversations"]) {
       report(`${f}()`, (await user.rpc(f)).error);
     }
     report("teacher_accepts_offsite()", (await user.rpc("teacher_accepts_offsite", { p_instructor_id: me })).error);
