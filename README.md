@@ -60,6 +60,20 @@ You need [Node.js](https://nodejs.org) (LTS) and a free [Supabase](https://supab
 
    Open <http://localhost:3000> and create an account.
 
+**Connecting an online Supabase project from the command line** (instead of step 2):
+
+```bash
+npx supabase login                       # opens the browser once
+npx supabase link --project-ref <ref>    # <ref> is in the dashboard URL; asks for the database password
+npx supabase db push --include-seed      # creates every table, function, bucket and policy, then loads seed.sql
+npm run check:supabase -- you@example.com 'your-password'   # checks reads and writes work
+```
+
+Check row level security with `supabase/snippets/check_rls.sql` (every row should say
+`true`) and make yourself admin with `supabase/snippets/make_admin.sql`, both pasted into
+the dashboard's *SQL Editor*. The database password is only typed into `supabase link`;
+never put it, or the secret key, in a committed file.
+
 **Or run Supabase on your own computer** (needs [Docker](https://www.docker.com)):
 
 ```bash
