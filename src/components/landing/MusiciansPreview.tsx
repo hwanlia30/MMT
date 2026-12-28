@@ -10,15 +10,15 @@ import { Cello, PianoKeys, SoundWaves, Violin } from "./Art";
 import { PlayIcon } from "./HeroCards";
 import { EASE, fadeUp } from "./motion";
 
-// EXAMPLE CARDS: replace the names, instruments and schools with real
-// musicians, and put their photos at public/musicians/musician-1.jpg …
-// musician-4.jpg (see media.ts). Until a photo exists, the card shows its
-// colour and instrument drawing.
+// EXAMPLE CARDS (roles, not real people). With real musicians' permission
+// you can put photos at public/musicians/musician-1.jpg … musician-4.jpg
+// (see media.ts). Until a photo exists, the card shows its colour and
+// instrument drawing.
 const MUSICIANS = [
-  { name: "Seo-yeon Kim", instrument: "Violin", school: "Seoul National University", bg: "bg-wine", fg: "text-cream/80", art: "violin" },
-  { name: "Daniel Park", instrument: "Cello", school: "Korea National University of Arts", bg: "bg-wood", fg: "text-cream/80", art: "cello" },
-  { name: "Ji-ho Lee", instrument: "Piano", school: "Yonsei University", bg: "bg-forest", fg: "text-cream/80", art: "piano" },
-  { name: "Hana Choi", instrument: "Voice", school: "Ewha Womans University", bg: "bg-maple", fg: "text-ink/70", art: "voice" },
+  { name: "A violinist", instrument: "Violin", focus: "Audition preparation", bg: "bg-wine", fg: "text-cream/80", art: "violin" },
+  { name: "A cellist", instrument: "Cello", focus: "Entrance exam repertoire", bg: "bg-wood", fg: "text-cream/80", art: "cello" },
+  { name: "A pianist", instrument: "Piano", focus: "Technique and phrasing", bg: "bg-forest", fg: "text-cream/80", art: "piano" },
+  { name: "A singer", instrument: "Voice", focus: "Art song and opera", bg: "bg-maple", fg: "text-ink/70", art: "voice" },
 ] as const;
 
 function InstrumentArt({ art }: { art: (typeof MUSICIANS)[number]["art"] }) {
@@ -54,7 +54,6 @@ export function MusiciansPreview({ photos }: { photos: (string | null)[] }) {
           </motion.li>
         ))}
       </ul>
-      <p className="mt-6 text-xs text-ink/40">{t("Example profiles. Sign in to see real portfolios.")}</p>
     </section>
   );
 }
@@ -77,7 +76,7 @@ function MusicianCard({ m, photo }: { m: (typeof MUSICIANS)[number]; photo: stri
       <div className={`relative aspect-[4/5] overflow-hidden ${m.bg}`}>
         <div className={`relative flex h-full w-full items-center justify-center transition-transform duration-700 ease-out ${active ? "scale-105" : ""}`}>
           {photo ? (
-            <Image src={photo} alt={`${m.name}, ${t(m.instrument)}`} fill sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover" />
+            <Image src={photo} alt={t(m.name)} fill sizes="(min-width: 1024px) 25vw, 50vw" className="object-cover" />
           ) : (
             // Placeholder until public/musicians/musician-N.jpg exists.
             <span className={`flex h-full w-full items-center justify-center ${m.fg}`}>
@@ -99,9 +98,8 @@ function MusicianCard({ m, photo }: { m: (typeof MUSICIANS)[number]; photo: stri
         </motion.div>
       </div>
       <div className="p-4">
-        <p className="font-semibold">{m.name}</p>
-        <p className="text-sm text-ink/60">{t(m.instrument)}</p>
-        <p className="mt-1 truncate text-xs text-ink/45">{t(m.school)}</p>
+        <p className="font-semibold">{t(m.name)}</p>
+        <p className="mt-1 truncate text-xs text-ink/45">{t(m.focus)}</p>
       </div>
     </motion.div>
   );

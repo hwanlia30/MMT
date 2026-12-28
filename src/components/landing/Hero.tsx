@@ -2,16 +2,20 @@
 
 import { useT } from "@/lib/i18n/client";
 import Link from "next/link";
-import { motion, useMotionValue, useSpring } from "motion/react";
+import { motion, useMotionValue, useSpring, useTransform, type MotionValue } from "motion/react";
+import { useEffect, useState } from "react";
 import { DriftingStaff } from "./DriftingStaff";
 import { FloatingCard } from "./FloatingCard";
-import { CommentCard, TeacherCard } from "./HeroCards";
+import { CommentCard, HERO_EXAMPLES, TeacherCard } from "./HeroCards";
 import { InteractiveViolin } from "./InteractiveViolin";
 import { EASE } from "./motion";
 import { useReduceMotion } from "./useReduceMotion";
 
-// Hero: wine-to-black gradient, faint staff lines, a large violin drawing and
-// two example cards. public/hero.mp4, if present, plays faintly underneath.
+// Hero: wine-to-black gradient, faint staff lines that drift and follow the
+// mouse a little, a large violin drawing and two example cards that rotate
+// through instruments (a button pauses them; hovering doesn't).
+// public/hero.mp4, if present, plays faintly underneath.
+const ROTATE_MS = 4500;
 export function Hero({ video, poster }: { video: string | null; poster: string | null }) {
   const t = useT();
   const reduce = useReduceMotion();
@@ -26,6 +30,17 @@ export function Hero({ video, poster }: { video: string | null; poster: string |
     rawX.set((e.clientX - r.left) / r.width - 0.5);
     rawY.set((e.clientY - r.top) / r.height - 0.5);
   }
+  // Rotating examples. Off when the device asks to reduce motion.
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const rotating = !paused && !reduce;
+  useEffect(() => {
+    if (!rotating) return;
+    const timer = setInterval(() => setIndex((i) => (i + 1) % HERO_EXAMPLES.length), ROTATE_MS);
+    return () => clearInterval(timer);
+  }, [rotating]);
+  const example = HERO_EXAMPLES[index];
+
   const enter = (delay: number) => ({
     initial: { opacity: 0, y: 20 },
     animate: { opacity: 1, y: 0 },
@@ -41,7 +56,9 @@ export function Hero({ video, poster }: { video: string | null; poster: string |
       {/* Faint staff lines across the background */}
       <div className="pointer-events-none absolute inset-x-0 top-[22%] space-y-24 text-cream/[0.07]">
         {[0, 1, 2].map((i) => (
-          <DriftingStaff key={i} length={2400} duration={70 + i * 15} reverse={i === 1} className="h-24 w-[2400px] max-w-none" />
+          <StaffLayer key={i} mouseX={mouseX} mouseY={mouseY} depth={0.6 + i * 0.5} reduce={reduce}>
+            <DriftingStaff length={2400} duration={70 + i * 15} reverse={i === 1} className="h-24 w-[2400px] max-w-none" />
+          </StaffLayer>
         ))}
       </div>
 
@@ -72,16 +89,34 @@ export function Hero({ video, poster }: { video: string | null; poster: string |
           <InteractiveViolin className="absolute left-1/2 top-0 h-full -translate-x-1/2 rotate-[14deg] text-rosin/70" strokeWidth={1.6} />
           <div className="absolute left-0 top-[12%] sm:-left-6">
             <FloatingCard mouseX={mouseX} mouseY={mouseY} depth={1}>
-              <TeacherCard />
+              <TeacherCard example={example} />
             </FloatingCard>
           </div>
           <div className="absolute bottom-[8%] right-0 sm:-right-4">
             <FloatingCard mouseX={mouseX} mouseY={mouseY} depth={1.6} delay={1.2}>
-              <CommentCard />
+              <CommentCard example={example} />
             </FloatingCard>
           </div>
+          {!reduce && (
+            <button
+              type="button"
+              onClick={() => setPaused((p) => !p)}
+              aria-pressed={paused}
+              className="absolute -bottom-10 left-1/2 -translate-x-1/2 rounded-full border border-cream/25 px-3 py-1 text-xs text-cream/70 hover:border-cream/60 hover:text-cream"
+            >
+              {paused ? t("Play examples") : t("Pause examples")}
+            </button>
+          )}
         </motion.div>
       </div>
     </section>
   );
+}
+
+// One background staff, nudged a few pixels toward the mouse; deeper layers
+// move a little more, so the notes seem to float.
+function StaffLayer({ children, mouseX, mouseY, depth, reduce }: { children: React.ReactNode; mouseX: MotionValue<number>; mouseY: MotionValue<number>; depth: number; reduce: boolean }) {
+  const x = useTransform(mouseX, (v) => v * 28 * depth);
+  const y = useTransform(mouseY, (v) => v * 16 * depth);
+  return <motion.div style={reduce ? undefined : { x, y }}>{children}</motion.div>;
 }

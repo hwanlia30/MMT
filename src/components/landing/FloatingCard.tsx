@@ -20,10 +20,11 @@ export function FloatingCard({
   delay?: number;
 }) {
   const reduce = useReduceMotion();
-  const rotateY = useTransform(mouseX, (v) => v * 10 * depth);
-  const rotateX = useTransform(mouseY, (v) => -v * 10 * depth);
-  const x = useTransform(mouseX, (v) => v * 14 * depth);
-  const y = useTransform(mouseY, (v) => v * 14 * depth);
+  // Tilts slightly toward the mouse.
+  const rotateY = useTransform(mouseX, (v) => v * 7 * depth);
+  const rotateX = useTransform(mouseY, (v) => -v * 7 * depth);
+  const x = useTransform(mouseX, (v) => v * 10 * depth);
+  const y = useTransform(mouseY, (v) => v * 10 * depth);
 
   return (
     <motion.div
