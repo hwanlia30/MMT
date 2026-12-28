@@ -12,6 +12,7 @@ import { PriceEditor } from "@/components/pricing/PriceEditor";
 import type { TeacherPrices } from "@/lib/pricing";
 import { CRITIQUE_LANGUAGES, MAX_EDUCATION, MAX_LINKS, parseEducation } from "@/lib/profile";
 import { Verification } from "./Verification";
+import { saveOffsite } from "./actions";
 import { addPerformanceLink, removePerformanceLink, savePrices, updateProfile } from "./actions";
 
 const field = "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm";
@@ -55,7 +56,7 @@ async function Account() {
   const { profile, email } = await getCurrentUser();
   if (!profile) redirect("/login");
   const supabase = await createClient();
-  const [{ data: me }, { data: instruments }, { data: matches }, { data: prices }, { data: links }] = await Promise.all([
+  const [{ data: me }, { data: instruments }, { data: matches }, { data: prices }, { data: links }, { data: contact }] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, role, display_name, instrument_ids, background, sample_critique, musician_type, suspended, education, teaching_years, ensembles, languages, country")
@@ -65,11 +66,12 @@ async function Account() {
     supabase.rpc("list_matches"),
     supabase.from("teacher_prices").select("price_5, price_10, price_15").eq("instructor_id", profile.id).maybeSingle<TeacherPrices>(),
     supabase.from("teacher_links").select("id, title, url").eq("instructor_id", profile.id).order("created_at"),
+    supabase.from("teacher_contacts").select("accepts_offsite, contact_kind, contact_value").eq("instructor_id", profile.id).maybeSingle(),
   ]);
   if (!me) return null;
   const education = parseEducation(me.education);
   const browserCountry = me.country ? null : await getCountryCookie();
-  const teachers = (matches ?? []) as { id: number; created_at: string; instructor_name: string | null; instructor_email: string }[];
+  const teachers = (matches ?? []) as { id: number; created_at: string; mode: "chat" | "outside"; instructor_name: string | null }[];
 
   return (
     <>
@@ -241,6 +243,32 @@ async function Account() {
         </section>
       )}
 
+      {me.role === "instructor" && (
+        <section id="offsite" className="space-y-3 rounded-lg border border-zinc-200 bg-white p-6">
+          <div>
+            <h2 className="font-semibold">{t("Students outside the app")}</h2>
+            <p className="text-sm text-zinc-600">
+              {t("After your critique, a student can choose to continue outside VirtuosoConnect. Your contact is never public: it's shown only to a student who picks that option, and only if you accept.")}
+            </p>
+          </div>
+          <form action={saveOffsite} className="space-y-3">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="accepts" defaultChecked={contact?.accepts_offsite ?? false} />
+              {t("I accept students outside the app")}
+            </label>
+            <div className="grid gap-2 sm:grid-cols-[12rem_1fr]">
+              <select name="kind" defaultValue={contact?.contact_kind ?? "kakao"} aria-label={t("Contact type")} className={field}>
+                <option value="kakao">{t("KakaoTalk ID")}</option>
+                <option value="email">{t("Email")}</option>
+                <option value="phone">{t("Phone")}</option>
+              </select>
+              <input name="value" defaultValue={contact?.contact_value ?? ""} maxLength={200} placeholder={t("What to share, e.g. your KakaoTalk ID")} aria-label={t("Contact to share")} className={field} />
+            </div>
+            <button className="btn-press rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700">{t("Save")}</button>
+          </form>
+        </section>
+      )}
+
       {me.role === "instructor" && <Verification userId={me.id} />}
 
       {me.role === "student" && (
@@ -254,7 +282,7 @@ async function Account() {
                 <li key={m.id} className="flex flex-wrap justify-between gap-2 p-4 text-sm">
                   <span className="font-medium">{m.instructor_name ?? t("Teacher")}</span>
                   <span className="text-zinc-600">
-                    {m.instructor_email} · {t("since {date}", { date: formatKst(m.created_at, t.locale) })}
+                    {m.mode === "outside" ? t("Outside the app") : t("On VirtuosoConnect")} · {t("since {date}", { date: formatKst(m.created_at, t.locale) })}
                   </span>
                 </li>
               ))}

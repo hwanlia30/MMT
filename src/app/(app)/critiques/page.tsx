@@ -143,7 +143,7 @@ async function InstructorQueue({ delivered }: { delivered: boolean }) {
   const requests = (data ?? []) as InstructorRequest[];
   const open = requests.filter((r) => ACTIVE.includes(r.status));
   const done = requests.filter((r) => !ACTIVE.includes(r.status));
-  const students = (matches ?? []) as { id: number; created_at: string; student_name: string | null; student_email: string }[];
+  const students = (matches ?? []) as { id: number; created_at: string; mode: "chat" | "outside"; student_name: string | null }[];
 
   return (
     <>
@@ -221,7 +221,7 @@ async function InstructorQueue({ delivered }: { delivered: boolean }) {
             <li key={m.id} className="flex flex-wrap justify-between gap-2 p-4 text-sm">
               <span className="font-medium">{m.student_name ?? t("Student")}</span>
               <span className="text-zinc-600">
-                {m.student_email} · {t("since {date}", { date: formatKst(m.created_at, t.locale) })}
+                {m.mode === "outside" ? t("Outside the app") : t("On VirtuosoConnect")} · {t("since {date}", { date: formatKst(m.created_at, t.locale) })}
               </span>
             </li>
           ))}

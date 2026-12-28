@@ -116,3 +116,28 @@ export async function requestVerification(formData: FormData) {
   revalidatePath("/account");
   back("message", "Request sent. We'll check it and show the result here.");
 }
+
+// Whether the teacher takes students outside the app, and the contact to
+// share with them. Stored where only the teacher can read it; a student sees
+// it only after choosing "Continue outside the app" with this teacher.
+export async function saveOffsite(formData: FormData) {
+  const back = (kind: string, text: string): never => redirect(`/account?${kind}=${encodeURIComponent(text)}#offsite`);
+  const accepts = formData.get("accepts") === "on";
+  const kind = String(formData.get("kind") ?? "");
+  const value = String(formData.get("value") ?? "").trim().slice(0, 200);
+  if (accepts && (!["kakao", "email", "phone"].includes(kind) || !value)) back("error", "Choose how students can reach you and enter it.");
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims.sub;
+  if (!userId) redirect("/login");
+  const { error } = await supabase.from("teacher_contacts").upsert({
+    instructor_id: userId,
+    accepts_offsite: accepts,
+    contact_kind: value ? kind : null,
+    contact_value: value || null,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) back("error", "Could not save. Only teachers can set this.");
+  revalidatePath("/account");
+  back("message", "Saved.");
+}

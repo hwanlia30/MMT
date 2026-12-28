@@ -35,7 +35,7 @@ type RequestWithCritique = {
   due_at: string | null;
   missed_at: string | null;
   replaces_id: string | null;
-  student_choice: "keep" | "switch" | null;
+  student_choice: "keep" | "switch" | "chat" | "outside" | null;
   instructor: { id: string; display_name: string | null } | null;
   // One critique per request, so Supabase returns a single object (or null
   // until it is delivered: students can't read drafts).
@@ -91,7 +91,7 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
       .eq("submission_id", id)
       .order("created_at")
       .returns<RequestWithCritique[]>(),
-    supabase.from("matches").select("instructor_id"),
+    supabase.from("matches").select("instructor_id, mode"),
     supabase.rpc("credit_balance"),
   ]);
   const teacherIds = [...new Set((requests ?? []).map((r) => r.instructor?.id).filter((x): x is string => !!x))];
@@ -122,7 +122,22 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
     demoPaths.length ? supabase.storage.from("demos").createSignedUrls(demoPaths, 3600) : Promise.resolve({ data: [] }),
   ]);
   const demoUrl = new Map((demos.data ?? []).map((d) => [d.path, d.signedUrl]));
-  const matched = new Set((matches ?? []).map((m) => m.instructor_id));
+  const modeOf = new Map((matches ?? []).map((m) => [m.instructor_id as string, m.mode as "chat" | "outside"]));
+  // Whether each teacher takes students outside the app, and (only where the
+  // student chose that) their contact.
+  const [offsite, contacts] = await Promise.all([
+    Promise.all(teacherIds.map(async (id) => [id, (await supabase.rpc("teacher_accepts_offsite", { p_instructor_id: id })).data === true] as const)),
+    Promise.all(
+      teacherIds
+        .filter((id) => modeOf.get(id) === "outside")
+        .map(async (id) => {
+          const { data } = await supabase.rpc("offsite_contact", { p_instructor_id: id }).maybeSingle<{ contact_kind: string; contact_value: string }>();
+          return [id, data ? { kind: data.contact_kind, value: data.contact_value } : null] as const;
+        }),
+    ),
+  ]);
+  const acceptsOffsite = new Map(offsite);
+  const contactOf = new Map(contacts);
 
   const critiques: ReviewCritique[] = (requests ?? []).map((r) => {
     const c = r.critiques;
@@ -140,7 +155,9 @@ async function Submission({ params, searchParams }: Pick<PageProps<"/submissions
       topPriorityIds: c?.top_priority_ids ?? [],
       rating: c?.rating ?? null,
       ratingComment: c?.rating_comment ?? null,
-      matched: !!r.instructor && matched.has(r.instructor.id),
+      matchMode: r.instructor ? (modeOf.get(r.instructor.id) ?? null) : null,
+      acceptsOffsite: r.instructor ? (acceptsOffsite.get(r.instructor.id) ?? false) : false,
+      contact: r.instructor ? (contactOf.get(r.instructor.id) ?? null) : null,
       choice: r.student_choice,
       segments: (c?.segments ?? [])
         .map(fromRow)

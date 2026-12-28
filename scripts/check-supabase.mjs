@@ -55,7 +55,7 @@ const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 const anon = createClient(url, publishable, opts);
 // Teachers' prices, links and busy dates are for signed-in people only.
 await readAll(anon, "signed out", {
-  allowDenied: ["translations", "verification_requests", "teacher_prices", "teacher_links", "instructor_busy_dates"],
+  allowDenied: ["translations", "verification_requests", "teacher_prices", "teacher_links", "instructor_busy_dates", "teacher_contacts"],
 });
 console.log("Functions signed out:");
 report("teacher_badges()", (await anon.rpc("teacher_badges")).error);
@@ -91,6 +91,8 @@ if (email && password) {
     for (const f of ["credit_balance", "instructor_ratings", "teacher_summaries", "teacher_badges", "list_matches", "is_admin"]) {
       report(`${f}()`, (await user.rpc(f)).error);
     }
+    report("teacher_accepts_offsite()", (await user.rpc("teacher_accepts_offsite", { p_instructor_id: me })).error);
+    report("offsite_contact()", (await user.rpc("offsite_contact", { p_instructor_id: me })).error);
     if (role === "instructor") report("verification_readiness()", (await user.rpc("verification_readiness")).error);
     if (role === "admin") report("admin_list_users()", (await user.rpc("admin_list_users")).error);
 
@@ -111,6 +113,11 @@ if (email && password) {
         .single();
       report("teacher_links: add", link.error);
       if (link.data) report("teacher_links: remove", (await user.from("teacher_links").delete().eq("id", link.data.id)).error);
+      const { data: contact } = await user.from("teacher_contacts").select("*").eq("instructor_id", me).maybeSingle();
+      report(
+        "teacher_contacts: save",
+        (await user.from("teacher_contacts").upsert(contact ?? { instructor_id: me, accepts_offsite: false })).error,
+      );
     }
     if (role === "admin") {
       const { data: o } = await user.from("orchestras").select("id, name").limit(1).single();

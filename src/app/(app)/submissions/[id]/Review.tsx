@@ -7,11 +7,10 @@ import { useRef, useState } from "react";
 import { ReportButton } from "@/components/ReportButton";
 import { VideoPlayer, type VideoPlayerHandle } from "@/components/VideoPlayer";
 import { STATUS_LABELS, focusLabel, formatKst } from "@/lib/critiques";
-import { tokenText } from "@/lib/pricing";
 import { minutesText } from "@/lib/profile";
 import { TAG_COLORS, UNTAGGED_COLOR, formatRange, isPoint, type Segment } from "@/lib/segments";
 import { withdrawRequest } from "@/app/(app)/critiques/actions";
-import { continueWithTeacher, declineTeacher, rateCritique } from "./actions";
+import { chooseHowToContinue, rateCritique } from "./actions";
 
 export type ReviewCritique = {
   requestId: string;
@@ -26,8 +25,10 @@ export type ReviewCritique = {
   topPriorityIds: string[];
   rating: number | null;
   ratingComment: string | null;
-  matched: boolean;
-  choice: "keep" | "switch" | null;
+  matchMode: "chat" | "outside" | null; // how the student continues with this teacher
+  choice: "keep" | "switch" | "chat" | "outside" | null;
+  acceptsOffsite: boolean; // the teacher takes students outside the app
+  contact: { kind: string; value: string } | null; // only after choosing "outside"
   segments: (Segment & { demoUrl: string | null })[];
 };
 
@@ -274,24 +275,62 @@ function Rating({ c }: { c: ReviewCritique }) {
 }
 
 
-// After trying a teacher, the student says whether to keep learning with them.
-// Keeping them is free; trying someone else is a new critique at their price.
+// After a critique, the student chooses how to continue: on VirtuosoConnect
+// (chat), outside the app (the teacher's contact, if they accept), or with
+// another teacher. Keeping a teacher is free.
 function TeacherChoice({ c, context }: { c: ReviewCritique; context: ChoiceContext }) {
   const t = useT();
-  const [choice, setChoice] = useState<"keep" | "switch" | null>(c.matched ? "keep" : c.choice);
+  const initial = c.matchMode ?? (c.choice === "keep" ? "chat" : c.choice);
+  const [choice, setChoice] = useState<"chat" | "outside" | "switch" | null>(initial);
+  const [contact, setContact] = useState(c.contact);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   if (!c.teacherId) return null;
   const otherTeachers = `/teachers?instrument=${context.instrumentId}`;
 
-  if (choice === "keep") {
+  async function choose(next: "chat" | "outside" | "switch") {
+    setBusy(true);
+    setError("");
+    const { error, contact } = await chooseHowToContinue(c.requestId, next);
+    setBusy(false);
+    if (error) return setError(t(error));
+    setContact(contact);
+    setChoice(next);
+  }
+
+  if (choice === "chat") {
     return (
-      <p className="rounded-md bg-emerald-50 p-2 text-sm text-emerald-800">
-        {t("You're learning with {name}. They can now see your name and email to get in touch.", { name: c.teacherName })}{" "}
-        <Link href={`/critiques/new?instructor=${c.teacherId}&instrument=${context.instrumentId}`} className="underline">
-          {t("Send them your next recording")}
-        </Link>
-      </p>
+      <div className="space-y-1 rounded-md bg-emerald-50 p-3 text-sm text-emerald-900">
+        <p>{t("You're continuing with {name} on VirtuosoConnect.", { name: c.teacherName })}</p>
+        <p className="flex flex-wrap gap-x-4">
+          <Link href={`/messages?with=${c.teacherId}`} className="font-medium underline">
+            {t("Open the chat")}
+          </Link>
+          <Link href={`/critiques/new?instructor=${c.teacherId}&instrument=${context.instrumentId}`} className="underline">
+            {t("Send them your next recording")}
+          </Link>
+        </p>
+      </div>
+    );
+  }
+  if (choice === "outside") {
+    return (
+      <div className="space-y-1 rounded-md bg-emerald-50 p-3 text-sm text-emerald-900">
+        <p>{t("You're continuing with {name} outside the app.", { name: c.teacherName })}</p>
+        {contact ? (
+          <p className="font-medium">
+            {contactLabel(contact.kind, t)}: <span className="select-all">{contact.value}</span>
+          </p>
+        ) : (
+          <p>{t("Their contact isn't available right now. Please ask the VirtuosoConnect team.")}</p>
+        )}
+        <p className="text-xs text-emerald-800">{t("Payments and lessons outside the app aren't covered by VirtuosoConnect.")}</p>
+        {c.acceptsOffsite && (
+          <button type="button" disabled={busy} onClick={() => choose("chat")} className="text-xs underline">
+            {t("Continue on VirtuosoConnect instead")}
+          </button>
+        )}
+      </div>
     );
   }
   if (choice === "switch") {
@@ -305,50 +344,53 @@ function TeacherChoice({ c, context }: { c: ReviewCritique; context: ChoiceConte
     );
   }
 
+  const option = "flex flex-col gap-1 rounded-md border p-3 text-left hover:border-zinc-900 disabled:opacity-50";
   return (
-    <div className="space-y-2 rounded-md border border-zinc-200 p-3 text-sm">
-      <p className="font-medium">{t("Do you want to keep learning with {name}?", { name: c.teacherName })}</p>
-      <div className="flex flex-wrap gap-2">
+    <div className="space-y-3 rounded-md border border-zinc-200 p-3 text-sm">
+      <p className="font-medium">{t("How would you like to continue with {name}?", { name: c.teacherName })}</p>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <button type="button" disabled={busy} onClick={() => choose("chat")} className={`${option} border-zinc-900 bg-zinc-50`}>
+          <span className="font-semibold">{t("Continue on VirtuosoConnect")}</span>
+          <span className="text-xs text-zinc-600">{t("Chat with them here and send recordings for paid critiques.")}</span>
+        </button>
         <button
           type="button"
-          disabled={busy}
-          onClick={async () => {
-            if (
-              !confirm(
-                t("Keep learning with {name}? It's free, and we'll share your name and email with them.", { name: c.teacherName }),
-              )
-            )
-              return;
-            setBusy(true);
-            const { error } = await continueWithTeacher(c.requestId);
-            setBusy(false);
-            if (error) setError(t(error));
-            else setChoice("keep");
+          disabled={busy || !c.acceptsOffsite}
+          onClick={() => {
+            if (confirm(t("Continue with {name} outside the app? We'll show you their contact.", { name: c.teacherName }))) choose("outside");
           }}
-          className="rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-white hover:bg-zinc-700 disabled:opacity-40"
+          className={`${option} border-zinc-200`}
         >
-          {t("Yes, keep this teacher")}
+          <span className="font-semibold">{t("Continue outside the app")}</span>
+          <span className="text-xs text-zinc-600">
+            {c.acceptsOffsite ? t("We share the teacher's contact with you.") : t("This teacher only continues on VirtuosoConnect.")}
+          </span>
         </button>
         <button
           type="button"
           disabled={busy}
-          onClick={async () => {
-            if (!confirm(t("Not {name}? You can try another teacher; their critique uses tokens at their price.", { name: c.teacherName }))) return;
-            setBusy(true);
-            const { error } = await declineTeacher(c.requestId);
-            setBusy(false);
-            if (error) setError(t(error));
-            else setChoice("switch");
+          onClick={() => {
+            if (confirm(t("Not {name}? You can try another teacher; their critique uses tokens at their price.", { name: c.teacherName }))) choose("switch");
           }}
-          className="rounded-md border border-zinc-300 px-3 py-1.5 font-medium hover:bg-zinc-100"
+          className={`${option} border-zinc-200`}
         >
-          {t("Not for me, try someone else")}
+          <span className="font-semibold">{t("Try another teacher")}</span>
+          <span className="text-xs text-zinc-600">{t("A new critique from someone else, at their price.")}</span>
         </button>
       </div>
-      <p className="text-xs text-zinc-500">
-        {t("You have {tokens}.", { tokens: tokenText(context.tokens, t) })}
-      </p>
+      <div className="rounded-md bg-amber-50 p-3 text-xs text-amber-950">
+        <p className="font-semibold">{t("Why stay on VirtuosoConnect?")}</p>
+        <ul className="mt-1 list-disc space-y-0.5 pl-4">
+          <li>{t("Payment protection and refunds if a teacher misses a deadline")}</li>
+          <li>{t("All your videos and feedback in one place")}</li>
+          <li>{t("A history of your progress over time")}</li>
+        </ul>
+      </div>
       {error && <p className="text-xs text-red-700">{error}</p>}
     </div>
   );
+}
+
+function contactLabel(kind: string, t: ReturnType<typeof useT>) {
+  return kind === "kakao" ? t("KakaoTalk ID") : kind === "phone" ? t("Phone") : t("Email");
 }

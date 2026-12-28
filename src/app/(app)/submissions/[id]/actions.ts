@@ -17,21 +17,19 @@ export async function rateCritique(requestId: string, rating: number, comment: s
   return { error: error?.message ?? null };
 }
 
-// Keeps the teacher: uses tokens and records a match; the teacher then sees
-// the student's name and email.
-export async function continueWithTeacher(requestId: string) {
+// After a critique: continue in the app (chat), outside the app (the
+// teacher's contact is shared, if they accept), or try another teacher.
+export async function chooseHowToContinue(requestId: string, choice: "chat" | "outside" | "switch") {
   const supabase = await createClient();
-  const { error } = await supabase.rpc("continue_with_teacher", { p_request_id: requestId });
+  const { error } = await supabase.rpc("choose_how_to_continue", { p_request_id: requestId, p_choice: choice });
   revalidatePath("/submissions/[id]", "page");
-  return { error: error?.message ?? null };
-}
-
-// "Not for me": records that the student wants to try another teacher.
-export async function declineTeacher(requestId: string) {
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("decline_teacher", { p_request_id: requestId });
-  revalidatePath("/submissions/[id]", "page");
-  return { error: error?.message ?? null };
+  if (error || choice !== "outside") return { error: error?.message ?? null, contact: null };
+  // The teacher's contact, now that the student chose "outside".
+  const { data: r } = await supabase.from("critique_requests").select("instructor_id").eq("id", requestId).single();
+  const { data } = r?.instructor_id
+    ? await supabase.rpc("offsite_contact", { p_instructor_id: r.instructor_id }).maybeSingle<{ contact_kind: string; contact_value: string }>()
+    : { data: null };
+  return { error: null, contact: data ? { kind: data.contact_kind, value: data.contact_value } : null };
 }
 
 // After a missed deadline: send the same recording to another teacher. The

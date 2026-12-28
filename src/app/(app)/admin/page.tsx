@@ -54,7 +54,7 @@ type Report = {
 };
 
 type LogRow = { id: number; admin_id: string | null; action: string; target: string | null; detail: unknown; created_at: string };
-type MatchRow = { id: number; created_at: string; student_name: string | null; instructor_name: string | null };
+type MatchRow = { id: number; created_at: string; mode: string; student_name: string | null; instructor_name: string | null };
 
 const small = "rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm";
 const button = "rounded-md bg-zinc-900 px-3 py-1 text-sm font-medium text-white hover:bg-zinc-700";
@@ -363,7 +363,7 @@ async function Console() {
           <ul className={card}>
             {((matches.data ?? []) as MatchRow[]).map((m) => (
               <li key={m.id} className="p-3 text-sm">
-                {m.student_name ?? "Student"} → {m.instructor_name ?? "Teacher"} · {formatKst(m.created_at)}
+                {m.student_name ?? "Student"} → {m.instructor_name ?? "Teacher"} · {m.mode === "outside" ? "outside the app" : "in-app chat"} · {formatKst(m.created_at)}
               </li>
             ))}
           </ul>
