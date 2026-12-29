@@ -98,7 +98,7 @@ function MusicianCard({ m, photo }: { m: (typeof MUSICIANS)[number]; photo: stri
         </motion.div>
       </div>
       <div className="p-4">
-        <p className="font-semibold">{t(m.name)}</p>
+        <p className="font-semibold capitalize">{t(m.name)}</p>
         <p className="mt-1 truncate text-xs text-ink/45">{t(m.focus)}</p>
       </div>
     </motion.div>
