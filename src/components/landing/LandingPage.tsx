@@ -1,11 +1,9 @@
-import { Audience } from "./Audience";
 import { CritiqueDemo } from "./CritiqueDemo";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
 import { Hero } from "./Hero";
 import { HowItWorks } from "./HowItWorks";
 import { MEDIA, hasPublicFile } from "./media";
-import { MusiciansPreview } from "./MusiciansPreview";
 import { Providers } from "./Providers";
 import { Stats } from "./Stats";
 
@@ -23,8 +21,6 @@ export function LandingPage({ next }: { next?: string }) {
           <Hero video={file(MEDIA.heroVideo)} poster={file(MEDIA.heroPoster)} />
           <HowItWorks />
           <CritiqueDemo still={file(MEDIA.critiqueStill)} />
-          <MusiciansPreview photos={[1, 2, 3, 4].map((n) => file(MEDIA.musicianPhoto(n)))} />
-          <Audience />
           <Stats />
         </main>
         <Footer />

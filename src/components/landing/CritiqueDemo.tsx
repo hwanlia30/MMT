@@ -1,8 +1,9 @@
 "use client";
 
 import { useT } from "@/lib/i18n/client";
-import { AnimatePresence, motion, useMotionValueEvent, useScroll, useTransform } from "motion/react";
-import { useRef, useState } from "react";
+import { useLenis } from "lenis/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Staff, Violin } from "./Art";
 import { EASE } from "./motion";
 import { useReduceMotion } from "./useReduceMotion";
@@ -24,34 +25,71 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 export function CritiqueDemo({ still }: { still: string | null }) {
   const t = useT();
   const ref = useRef<HTMLElement>(null);
+  const spacer = useRef<HTMLDivElement>(null);
+  const releaseY = useRef<number | null>(null);
+  const lenis = useLenis();
   const reduce = useReduceMotion();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  const playhead = useTransform(scrollYProgress, [0.08, 0.92], [0, 1], { clamp: true });
+  const [finished, setFinished] = useState(false);
+  const pinned = !reduce && !finished;
+  const [scrolled, setScrolled] = useState(0);
+  const [revealed, setRevealed] = useState(0);
+  const [jump, setJump] = useState<{ at: number; from: number } | null>(null);
 
-  const [scrolled, setScrolled] = useState(0); // seconds, from scrolling
-  const [revealed, setRevealed] = useState(0); // furthest point reached; comments stay once shown
-  const [jump, setJump] = useState<{ at: number; from: number } | null>(null); // a clicked marker
+  useEffect(() => {
+    const section = ref.current;
+    const space = spacer.current;
+    if (!pinned || !section || !space) return;
 
-  useMotionValueEvent(playhead, "change", (p) => {
-    const s = p * LENGTH;
-    setScrolled(s);
-    setRevealed((r) => Math.max(r, s));
-    // Scrolling on again hands the playhead back to the scroll.
-    setJump((j) => (j && Math.abs(s - j.from) > 1.5 ? null : j));
-  });
+    const update = () => {
+      // Only the extra scroll distance drives playback. The comments can
+      // grow taller than the viewport when stacked below the player.
+      const distance = space.offsetHeight;
+      const passed = -section.getBoundingClientRect().top;
+      if (!distance || releaseY.current !== null) return;
+      const seconds = Math.max(0, Math.min(1, passed / distance)) * LENGTH;
+      setScrolled(seconds);
+      setRevealed((r) => Math.max(r, seconds));
+      setJump((j) => (j && Math.abs(seconds - j.from) > 1.5 ? null : j));
+      if (passed >= distance - 0.5) {
+        releaseY.current = window.scrollY - distance;
+        setFinished(true);
+      }
+    };
 
-  const scrollTime = reduce ? LENGTH : scrolled;
+    update();
+    window.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [pinned]);
+
+  useLayoutEffect(() => {
+    const y = releaseY.current;
+    if (!finished || y === null) return;
+    releaseY.current = null;
+    // Remove the spent scroll distance before painting. Carry any ongoing
+    // wheel motion forward using the new, shorter page coordinates.
+    const remaining = lenis?.isScrolling === "smooth" ? lenis.targetScroll - lenis.animatedScroll : 0;
+    window.scrollTo({ top: y, behavior: "instant" });
+    lenis?.reset();
+    lenis?.resize();
+    if (remaining) lenis?.scrollTo(y + remaining, { programmatic: false });
+  }, [finished, lenis]);
+
+  const scrollTime = pinned ? scrolled : LENGTH;
   const now = jump ? jump.at : scrollTime;
-  const shown = COMMENTS.filter((c) => (reduce ? LENGTH : revealed) >= c.at);
+  const shown = COMMENTS.filter((c) => !pinned || revealed >= c.at);
   const selected = jump?.at ?? null;
   const select = (at: number) => setJump((j) => (j?.at === at ? null : { at, from: scrollTime }));
 
   return (
     <section
       ref={ref}
-      className={`relative bg-[linear-gradient(170deg,#3a1a14_0%,#5a2a1c_40%,#6b1f2b_75%,#2a1215_100%)] text-paper ${reduce ? "" : "h-[280vh]"}`}
+      className="relative bg-[linear-gradient(170deg,#3a1a14_0%,#5a2a1c_40%,#6b1f2b_75%,#2a1215_100%)] text-paper"
     >
-      <div className={`${reduce ? "" : "sticky top-0 min-h-[100svh]"} flex items-center`}>
+      <div className={`${pinned ? "sticky top-0" : ""} flex min-h-[100svh] items-center`}>
         <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-5 py-24 sm:px-8 lg:grid-cols-[1.4fr_1fr]">
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.25em] text-rosin">{t("A critique, moment by moment")}</p>
@@ -145,6 +183,7 @@ export function CritiqueDemo({ still }: { still: string | null }) {
           </ul>
         </div>
       </div>
+      {pinned && <div ref={spacer} aria-hidden className="h-[150svh]" />}
     </section>
   );
 }
