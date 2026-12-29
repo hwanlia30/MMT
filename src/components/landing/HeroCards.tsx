@@ -7,10 +7,10 @@ import { AnimatedWaveform } from "./AnimatedWaveform";
 
 // The examples the hero cards rotate through (demo content, not real people).
 export const HERO_EXAMPLES = [
-  { role: "A violinist", instrument: "Violin", time: "0:31", tag: "Phrasing", comment: "Lean into the high note.", length: "1:24" },
-  { role: "A cellist", instrument: "Cello", time: "1:05", tag: "Bowing", comment: "Keep the bow closer to the bridge here.", length: "2:10" },
-  { role: "A pianist", instrument: "Piano", time: "0:48", tag: "Pedalling", comment: "Change the pedal with the bass note.", length: "1:52" },
-  { role: "A singer", instrument: "Voice", time: "0:22", tag: "Breath", comment: "Breathe before the phrase, not inside it.", length: "1:37" },
+  { role: "A Violinist", instrument: "Violin", time: "0:31", tag: "Phrasing", comment: "Lean into the high note.", length: "1:24" },
+  { role: "A Cellist", instrument: "Cello", time: "1:05", tag: "Bowing", comment: "Keep the bow closer to the bridge here.", length: "2:10" },
+  { role: "A Pianist", instrument: "Piano", time: "0:48", tag: "Pedalling", comment: "Change the pedal with the bass note.", length: "1:52" },
+  { role: "A Singer", instrument: "Voice", time: "0:22", tag: "Breath", comment: "Breathe before the phrase, not inside it.", length: "1:37" },
 ] as const;
 export type HeroExample = (typeof HERO_EXAMPLES)[number];
 

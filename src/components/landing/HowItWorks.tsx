@@ -22,7 +22,7 @@ function PortfolioExample() {
       </div>
       <div className="flex items-center justify-between p-3">
         <div>
-          <p className="text-sm font-semibold">{t("A violinist")}</p>
+          <p className="text-sm font-semibold">{t("A Violinist")}</p>
           <p className="text-xs text-ink/55">{t("Violin · Bach, Partita No. 2")}</p>
         </div>
         <span className="rounded-full bg-forest/10 px-2 py-0.5 text-[11px] font-medium text-forest">{t("Portfolio")}</span>

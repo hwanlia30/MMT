@@ -15,10 +15,10 @@ import { EASE, fadeUp } from "./motion";
 // (see media.ts). Until a photo exists, the card shows its colour and
 // instrument drawing.
 const MUSICIANS = [
-  { name: "A violinist", instrument: "Violin", focus: "Audition preparation", bg: "bg-wine", fg: "text-cream/80", art: "violin" },
-  { name: "A cellist", instrument: "Cello", focus: "Entrance exam repertoire", bg: "bg-wood", fg: "text-cream/80", art: "cello" },
-  { name: "A pianist", instrument: "Piano", focus: "Technique and phrasing", bg: "bg-forest", fg: "text-cream/80", art: "piano" },
-  { name: "A singer", instrument: "Voice", focus: "Art song and opera", bg: "bg-maple", fg: "text-ink/70", art: "voice" },
+  { name: "A Violinist", instrument: "Violin", focus: "Audition preparation", bg: "bg-wine", fg: "text-cream/80", art: "violin" },
+  { name: "A Cellist", instrument: "Cello", focus: "Entrance exam repertoire", bg: "bg-wood", fg: "text-cream/80", art: "cello" },
+  { name: "A Pianist", instrument: "Piano", focus: "Technique and phrasing", bg: "bg-forest", fg: "text-cream/80", art: "piano" },
+  { name: "A Singer", instrument: "Voice", focus: "Art song and opera", bg: "bg-maple", fg: "text-ink/70", art: "voice" },
 ] as const;
 
 function InstrumentArt({ art }: { art: (typeof MUSICIANS)[number]["art"] }) {
@@ -98,7 +98,7 @@ function MusicianCard({ m, photo }: { m: (typeof MUSICIANS)[number]; photo: stri
         </motion.div>
       </div>
       <div className="p-4">
-        <p className="font-semibold capitalize">{t(m.name)}</p>
+        <p className="font-semibold">{t(m.name)}</p>
         <p className="mt-1 truncate text-xs text-ink/45">{t(m.focus)}</p>
       </div>
     </motion.div>

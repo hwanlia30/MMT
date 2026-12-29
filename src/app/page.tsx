@@ -44,6 +44,7 @@ const plans = (t: T) => [
 
 export default function Home({ searchParams }: PageProps<"/">) {
   if (!hasSupabaseEnv) {
+    if (process.env.NODE_ENV === "development") return <LandingPage />;
     return (
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
         <SetupNotice />

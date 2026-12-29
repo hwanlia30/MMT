@@ -39,6 +39,23 @@ Workspace doc. Built so far:
 Not in the pilot (by hand or later): payments, teacher verification, Etude / Sonata /
 Concerto tiers, email notifications.
 
+## Preview the landing page locally
+
+From the MMT folder, use Node.js LTS and run:
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Next.js (usually http://localhost:3000).
+Without Supabase settings, the development server shows the landing page.
+With Supabase configured, use a signed-out browser to see the same page.
+Sign-in, registration and saved data require the setup below.
+
+To update an existing clone, stop the server, check that you are on the
+repository's default branch, run `git pull --ff-only`, then rerun the commands above.
+
 ## Getting started
 
 You need [Node.js](https://nodejs.org) (LTS) and a free [Supabase](https://supabase.com) account.
